@@ -212,7 +212,7 @@ describe('현실성 점검(픽스처와 분석 결과가 실제 학생부에 가
   });
 
   it('깊이가 한 단계에 몰리지 않는다', () => {
-    // 작성 시점 분포(기록 45건): 1단계 4, 2단계 20, 3단계 17, 4단계 4
+    // 현재 분포(기록 45건): 1단계 4, 2단계 19, 3단계 16, 4단계 6
     const N = an.recs.length;
     const count = (d: number): number => an.recs.filter((r) => r.depth === d).length;
     for (const d of [1, 2, 3, 4]) expect(count(d), `${d}단계`).toBeGreaterThanOrEqual(1);

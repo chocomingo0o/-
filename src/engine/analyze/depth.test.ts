@@ -301,14 +301,24 @@ describe('깊이 1~4', () => {
     expect(r.depth).toBe(4);
     expect(DEPTH_TXT[r.depth]).toBe('성찰·확장');
   });
-  it('3단계 문장이 2개 이상이고 2단계 문장에 성찰이 있으면 4, 3단계 문장이 하나뿐이면 3', () => {
-    const two = run(`${S3} ${S3b} ${RF2}`, CTX);
-    expect(two.sents[2].rf).toBe(true);
-    expect(two.sents[2].ms.some((k) => lvOf(k) >= 2)).toBe(true);
-    expect(two.sents[2].ms.some((k) => lvOf(k) >= 3)).toBe(false);
+  it('3단계 문장이 2개 이상이고 2단계 문장에 성찰이 있으면 4, 3단계 문장이 하나뿐이고 성찰이 멀리 떨어져 있으면 3', () => {
+    const two = run(`${S3} ${S3b} ${S2} ${S1} ${RF2}`, CTX);
+    expect(two.sents[4].rf).toBe(true);
+    expect(two.sents[4].ms.some((k) => lvOf(k) >= 2)).toBe(true);
+    expect(two.sents[4].ms.some((k) => lvOf(k) >= 3)).toBe(false);
     expect(two.depth).toBe(4);
-    const one = run(`${S3} ${RF2}`, CTX);
-    expect(one.depth).toBe(3);
+    const far = run(`${S3} ${S2} ${S1} ${RF2}`, CTX);
+    expect(far.depth).toBe(3);
+  });
+  it('3단계 문장 바로 뒤 두 문장 안에 성찰 문장이 오면 4(실험과 오차 분석을 나눠 쓴 경우)', () => {
+    expect(run(`${S3} ${RF2}`, CTX).depth).toBe(4);
+    expect(run(`${S3} ${S1} ${RF2}`, CTX).depth).toBe(4);
+    // 성찰 문장이 실험 문장보다 앞에 있으면 그 실험의 성찰이 아니다
+    expect(run(`${RF2} ${S1} ${S3}`, CTX).depth).toBe(3);
+    // 칭찬만 하는 문장은 성찰로 세지 않는다
+    const praise = run(`${S3} 오차의 원인을 끝까지 따지는 태도가 돋보임.`, CTX);
+    expect(praise.sents[1].rf).toBe(false);
+    expect(praise.depth).toBe(3);
   });
   it('2단계 방법(조사)만 있으면 2이고 약한 기록이 아니다', () => {
     const r = run(S2, CTX);

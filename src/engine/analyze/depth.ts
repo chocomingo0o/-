@@ -21,6 +21,7 @@
  *   methods = 문장 방법 합집합(수준 내림차순, 같은 수준이면 빈도 내림차순, 그래도 같으면 사전 순)
  *   depth   = 최고 수준이 3이면 (성찰이 붙으면 4, 아니면 3), 2면 2, 그 외 1
  *             성찰이 붙었다(rf4) = 3단계 방법 문장 가운데 rf가 있거나,
+ *                                 3단계 방법 문장 바로 뒤 두 문장 안에 rf 문장이 있거나(실험한 뒤 다음 문장에서 오차를 짚고 고친 경우),
  *                                 3단계 문장이 2개 이상이고 rf이면서 2단계 이상 방법이 있는 문장이 있음
  *   key     = sc>=2 문장 상위 3개(원문 순). 하나도 없으면 최고점 문장 1개
  *   faint   = depth<=1 이고 2단계 이상 방법이 없음(주제가 핵심어 외로 잡히면 topic.ts가 해제)
@@ -177,7 +178,9 @@ export function analyzeRecord(r: Rec, ctx: Ctx): void {
 
   // 깊이. 3단계 방법이 있는 문장(s3)에 성찰이 붙으면 4단계.
   const s3 = scored.filter((o) => o.ms.some((k) => lvOf(k) >= 3));
-  const rf4 = s3.some((o) => o.rf) || (s3.length >= 2 && scored.some((o) => o.rf && o.ms.some((k) => lvOf(k) >= 2)));
+  // 교사가 실험과 그 오차 분석을 두 문장으로 나눠 써도 한 문장에 쓴 것과 같게 본다. rf는 평가만 하는 문장에서는 이미 거짓이다
+  const near = scored.some((o, i) => o.ms.some((k) => lvOf(k) >= 3) && scored.slice(i + 1, i + 3).some((x) => x.rf));
+  const rf4 = s3.some((o) => o.rf) || near || (s3.length >= 2 && scored.some((o) => o.rf && o.ms.some((k) => lvOf(k) >= 2)));
   const top = r.methods.reduce((m, k) => Math.max(m, lvOf(k)), 0);
   r.depth = top >= 3 ? (rf4 ? 4 : 3) : top === 2 ? 2 : 1;
 

@@ -321,6 +321,30 @@ describe("실험·측정: '혈당 측정 방식'처럼 측정이 뒤 명사를 �
   });
 });
 
+describe("개념 분석·해석: '탐색'은 목적어가 드러난 꼴만 세고, 진로와 학과를 알아본 것은 세지 않는다", () => {
+  const isA = (s: string) => hits(s).includes('analysis');
+  it('활동 이름, 알고리즘 이름, 강좌 이름의 탐색은 세지 않는다', () => {
+    expect(isA('학과 탐색 활동에 참여함.')).toBe(false);
+    expect(isA('순차 탐색과 이진 탐색의 비교 횟수 차이를 표로 정리함.')).toBe(false);
+    expect(isA("'지속 가능한 미래 탐색' 강좌를 수강함.")).toBe(false);
+    expect(isA('자신의 진로를 탐색하는 시간을 가짐.')).toBe(false);
+    expect(isA('희망 학과를 탐색하여 발표함.')).toBe(false);
+  });
+  it('무엇을 따졌는지 목적어가 드러나면 센다', () => {
+    expect(isA('렌즈의 광학적 특성을 탐색함.')).toBe(true);
+    expect(isA('주장의 근거를 탐색하여 반박 논리를 세움.')).toBe(true);
+    expect(isA('다양한 해결 방안을 탐색해 봄.')).toBe(true);
+  });
+});
+
+describe("실기·창작 수행: '유전자 편집 기술'은 영상, 사진 편집이 아니다", () => {
+  it('유전자, 유전체 편집은 실기로 세지 않고, 영상 편집은 그대로 센다', () => {
+    expect(hits('배아에 유전자 편집 기술을 적용할 때의 윤리적 쟁점을 정리함.')).not.toContain('performance');
+    expect(hits('유전체 편집 기술의 원리를 조사함.')).not.toContain('performance');
+    expect(hits('캠페인 영상을 촬영하고 편집 프로그램으로 자막을 넣음.')).toContain('performance');
+  });
+});
+
 /* ───────────────────────── 개념 분석·해석: 맨몸 '탐구'는 세지 않는다 ───────────────────────── */
 describe("개념 분석·해석에서 맨몸 '탐구'를 뺐다", () => {
   const isAna = (s: string): boolean => hits(s).includes('analysis');
