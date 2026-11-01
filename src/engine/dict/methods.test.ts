@@ -329,11 +329,24 @@ describe("개념 분석·해석: '탐색'은 목적어가 드러난 꼴만 세�
     expect(isA("'지속 가능한 미래 탐색' 강좌를 수강함.")).toBe(false);
     expect(isA('자신의 진로를 탐색하는 시간을 가짐.')).toBe(false);
     expect(isA('희망 학과를 탐색하여 발표함.')).toBe(false);
+    // 진로 낱말 뒤에 접미사나 머리 명사가 붙어도 진로를 알아본 것이다
+    for (const t of ['희망 대학교를 탐색함.', '관심 있는 학과들을 탐색함.', '다양한 직업군을 탐색함.', '다양한 직업 세계를 탐색함.', '자신의 진로 방향을 탐색함.', '희망 전공 분야를 탐색함.', '진학 정보를 탐색함.', '자신의 진로를 탐색한 뒤 발표함.']) {
+      expect(isA(t), t).toBe(false);
+    }
+    // 탐구 주제를 고르는 것은 탐구가 아니다(맨몸 '탐구'를 뺀 까닭과 같다)
+    expect(isA('탐구 주제를 탐색하던 중 미세 플라스틱에 관심을 가짐.')).toBe(false);
+    expect(isA('관심 주제를 탐색함.')).toBe(false);
+    // '마을 탐색하기'의 '을'은 조사가 아니다
+    expect(isA('우리 마을 탐색하기 활동에 참여함.')).toBe(false);
   });
   it('무엇을 따졌는지 목적어가 드러나면 센다', () => {
     expect(isA('렌즈의 광학적 특성을 탐색함.')).toBe(true);
     expect(isA('주장의 근거를 탐색하여 반박 논리를 세움.')).toBe(true);
     expect(isA('다양한 해결 방안을 탐색해 봄.')).toBe(true);
+    expect(isA('현상의 원인을 탐색한 결과를 발표함.')).toBe(true);
+    expect(isA('오차가 생긴 원인을 탐색할 수 있었음.')).toBe(true);
+    expect(isA('신소재 연구 분야를 탐색함.')).toBe(true);
+    expect(isA('마을을 탐색함.')).toBe(true);
   });
 });
 
@@ -341,7 +354,14 @@ describe("실기·창작 수행: '유전자 편집 기술'은 영상, 사진 편
   it('유전자, 유전체 편집은 실기로 세지 않고, 영상 편집은 그대로 센다', () => {
     expect(hits('배아에 유전자 편집 기술을 적용할 때의 윤리적 쟁점을 정리함.')).not.toContain('performance');
     expect(hits('유전체 편집 기술의 원리를 조사함.')).not.toContain('performance');
+    expect(hits('크리스퍼 유전자 가위로 유전자를 편집하는 원리를 조사함.')).not.toContain('performance');
+    expect(hits('크리스퍼 유전자 가위 편집 기술의 윤리적 쟁점을 토론함.')).not.toContain('performance');
+    expect(hits('유전자 가위로 편집한 배아의 윤리 문제를 정리함.')).not.toContain('performance');
+    expect(hits('RNA 편집 기술의 원리를 조사함.')).not.toContain('performance');
     expect(hits('캠페인 영상을 촬영하고 편집 프로그램으로 자막을 넣음.')).toContain('performance');
+    // '편집'만으로 실기가 되는 문장도 그대로 센다(제외 구간이 넓어지면 이 두 줄이 깨진다)
+    expect(hits('캠페인 영상에 편집 프로그램으로 자막을 넣음.')).toContain('performance');
+    expect(hits('발표 영상의 자막을 편집함.')).toContain('performance');
   });
 });
 

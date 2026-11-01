@@ -21,7 +21,8 @@
  *   methods = 문장 방법 합집합(수준 내림차순, 같은 수준이면 빈도 내림차순, 그래도 같으면 사전 순)
  *   depth   = 최고 수준이 3이면 (성찰이 붙으면 4, 아니면 3), 2면 2, 그 외 1
  *             성찰이 붙었다(rf4) = 3단계 방법 문장 가운데 rf가 있거나,
- *                                 3단계 방법 문장 바로 뒤 두 문장 안에 rf 문장이 있거나(실험한 뒤 다음 문장에서 오차를 짚고 고친 경우),
+ *                                 3단계 방법 문장 바로 뒤 두 문장 안에 그 실험의 성찰 문장이 있거나(nearReflect: 실험한 뒤 다음 문장에서
+ *                                 오차를 짚고 고친 경우. 실험을 가리키는 말이 있어야 하고 진로 포부나 칭찬만 하는 문장은 뺀다),
  *                                 3단계 문장이 2개 이상이고 rf이면서 2단계 이상 방법이 있는 문장이 있음
  *   key     = sc>=2 문장 상위 3개(원문 순). 하나도 없으면 최고점 문장 1개
  *   faint   = depth<=1 이고 2단계 이상 방법이 없음(주제가 핵심어 외로 잡히면 topic.ts가 해제)
@@ -137,6 +138,22 @@ function best(scored: Sent[]): Sent | null {
   return b;
 }
 
+/** 성찰 문장이 앞 실험을 다시 가리키는 말. 이런 말이 없으면 다른 이야기(이론의 한계, 사회 문제의 실패 사례)일 수 있다 */
+const NEAR_ANCHOR = /실험|측정|결과|과정|장치|값|수치|자료|데이터|오차|회차|종말점|변인|조건|코드|설계|표본|응답|방법/;
+/** 진로 포부 문장('…공정을 개선하는 연구원이 되고 싶다는 꿈')은 실험의 성찰이 아니다 */
+const ASPIRE = /되고\s*싶|꿈|포부|진로/;
+
+/**
+ * 3단계 방법 문장 바로 뒤(두 문장 안)의 문장이 그 실험의 성찰인지.
+ * 성찰 단서(rf)가 있고, 앞 실험을 가리키는 말(NEAR_ANCHOR)이 있고, 진로 포부가 아니고,
+ * 칭찬만 하는 문장이 아니어야 한다. 'whole' 평가 문장은 rf가 이미 거짓이고, '실패를 두려워하지 않는 끈기를 보여줌'처럼
+ * EVAL_SENT 꼴이 아닌 칭찬('soft')은 행위 동사가 있을 때만 받는다.
+ */
+function nearReflect(x: Sent, ctx: Ctx): boolean {
+  if (!x.rf || !hit(NEAR_ANCHOR, x.s) || hit(ASPIRE, x.s)) return false;
+  return evalKind(x.s, ctx) === 'none' || hit(ACTION_VERBS, x.s);
+}
+
 /* ───────────────────────── 문장 점수 ───────────────────────── */
 
 /**
@@ -178,8 +195,8 @@ export function analyzeRecord(r: Rec, ctx: Ctx): void {
 
   // 깊이. 3단계 방법이 있는 문장(s3)에 성찰이 붙으면 4단계.
   const s3 = scored.filter((o) => o.ms.some((k) => lvOf(k) >= 3));
-  // 교사가 실험과 그 오차 분석을 두 문장으로 나눠 써도 한 문장에 쓴 것과 같게 본다. rf는 평가만 하는 문장에서는 이미 거짓이다
-  const near = scored.some((o, i) => o.ms.some((k) => lvOf(k) >= 3) && scored.slice(i + 1, i + 3).some((x) => x.rf));
+  // 교사가 실험과 그 오차 분석을 두 문장으로 나눠 써도 한 문장에 쓴 것과 같게 본다(nearReflect 참고)
+  const near = scored.some((o, i) => o.ms.some((k) => lvOf(k) >= 3) && scored.slice(i + 1, i + 3).some((x) => nearReflect(x, ctx)));
   const rf4 = s3.some((o) => o.rf) || near || (s3.length >= 2 && scored.some((o) => o.rf && o.ms.some((k) => lvOf(k) >= 2)));
   const top = r.methods.reduce((m, k) => Math.max(m, lvOf(k)), 0);
   r.depth = top >= 3 ? (rf4 ? 4 : 3) : top === 2 ? 2 : 1;

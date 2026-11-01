@@ -59,8 +59,9 @@ export function sentences(text: string): { s: string; a: number; b: number }[] {
       // 바로 뒤의 닫는 따옴표도 이 문장에 넣는다
       if (j < n && isClosingQuote(t, start, j)) {
         j++;
-        // 따옴표 뒤에 '라는 의문', '하고 말함'처럼 붙어 이어지면 끊지 않는다
-        if (j < n && !isSpace(t[j]) && QUOTE_CONT.test(t.slice(j, j + 4))) {
+        // 따옴표 뒤에 '라는 의문', '하고 말함'처럼 붙어 이어지면 끊지 않는다.
+        // '하는, 하고, 하며'는 띄어 쓰는 것이 맞춤법이라('‘왜 그럴까?’ 하는 의문') 한 칸 띄어도 잇는다
+        if (j < n && ((!isSpace(t[j]) && QUOTE_CONT.test(t.slice(j, j + 4))) || /^ (?:하는|하고|하며)/.test(t.slice(j, j + 4)))) {
           i = j;
           continue;
         }
