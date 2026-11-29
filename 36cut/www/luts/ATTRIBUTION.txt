@@ -1,0 +1,75 @@
+필름 시뮬레이션 LUT 18종 출처와 라이선스
+
+원본: RawTherapee Film Simulation Collection (2015-09-20)
+제작: Pat David, Pavlov Dmitry, Michael Ezra
+원래 배포처: https://rawpedia.rawtherapee.com/Film_Simulation
+받은 곳: https://github.com/cedeber/hald-clut/tree/3b3180f82d4dcea1e6e8c5648473539a910d7f49/HaldCLUT/Film%20Simulation
+  (저장소 첫 화면에는 GPL-3.0이 표시되지만, 이 폴더에 든 RawTherapee 원본 README.txt에 적힌 CC BY-SA 4.0을 따릅니다.)
+라이선스: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.ko)
+
+변경 사항
+- 원본 레벨 12 Hald CLUT(144x144x144 격자, 1728x1728 픽셀)를 레벨 8(64x64x64 격자, 512x512 픽셀)로 삼선형 보간해 다시 샘플링함
+- 흑백(회색조) PNG는 RGB로 바꿈
+- 감마와 색 공간 메타데이터(gAMA, cHRM, sRGB 청크)가 없는 8비트 PNG로 다시 저장함
+- 원본과의 차이: 무작위 색 2만 개 기준 평균 약 0.2, 상위 1% 약 0.6~1.6 (0~255 단위)
+
+이 변경본도 CC BY-SA 4.0으로 배포합니다. 아래 조건은 이 LUT 파일을 다른 사람에게 공유할 때 적용됩니다. 그대로 또는 고쳐서 다시 배포할 때는 위 저작자, 라이선스 주소와 변경 사항을 함께 밝혀야 합니다. 고친 LUT 파일을 배포할 때는 CC BY-SA 4.0이나 그 이후 버전, 또는 CC가 호환 라이선스로 인정한 라이선스를 적용해야 합니다. 36컷 현상소의 룩 만들기에서 내보낸 LUT은 이 필름 LUT을 쓰지 않고 앱이 직접 계산한 것입니다.
+
+상표 고지
+파일 이름의 필름 이름은 어떤 필름을 흉내 냈는지 알리기 위한 표기입니다. 제작자와 배포자는 해당 상표를 가진 회사와 관계가 없고 보증을 받지 않았습니다. 실제 필름과 같은 색을 보장하지 않습니다.
+
+보정하지 않은 Hald 이미지가 필요하면
+36컷 현상소에서 오리지널의 무보정을 고른 뒤 룩 만들기 탭에서 Hald PNG 내보내기를 누르면 받을 수 있습니다. 이 이미지에 사진 편집 앱으로 색 보정을 한 뒤 PNG로 저장하면 그 보정이 LUT이 됩니다. 비네팅이나 입자처럼 위치에 따라 달라지는 효과와 선명도, 노이즈 제거처럼 둘레 픽셀을 보고 계산하는 효과는 담기지 않습니다.
+
+====================================================================
+시네마 분류 LUT 7종 (luts/cinema/) 출처와 라이선스
+
+생성 도구: spectral_film_lut (제작 Jan Lohse)
+저장소: https://github.com/JanLohse/spectral_film_lut
+라이선스: MIT
+
+방식
+필름 데이터시트의 분광 감도와 농도 곡선으로부터 빛이 유제에 반응하는 과정을 계산해, 네거티브 노광과 인화지 인화 2단계를 거친 최종 색을 구합니다. 36컷 현상소는 이 코드로 입력 sRGB 색마다 나올 색을 계산해 64x64x64 Hald PNG로 구웠습니다. 입력은 display-referred sRGB를 장면 입력으로 다루고, 출력은 sRGB, 색역은 Rec.709입니다.
+
+쓴 필름과 인화지 조합
+- Vision3 250D (5207) + Kodak 2383        : vision3-250d.png (장면 색온도 6500K)
+- Vision3 500T (5219) + Kodak 2383        : vision3-500t.png (장면 색온도 4500K, 야간 청록)
+- Fuji Eterna 500 Vivid + Fuji 3513DI     : eterna-500.png
+- Kodak Gold 200 + Kodak Supra Endura     : gold-200.png
+- Fuji C200 + Fuji CA Pro PDII            : fuji-c200.png
+- Kodak Ektachrome 100D (슬라이드, 인화 없음): ektachrome-100d.png
+- Kodak Double-X 5222 + Kodak 2302 (흑백) : doublex-5222.png
+
+한계
+데이터시트 기반 근사라서 실제 필름과 똑같지 않습니다. 층간 상호작용처럼 공개되지 않은 특성은 단순하게 가정했습니다. 필름 이름은 어떤 필름을 흉내 냈는지 알리기 위한 표기이며, 제조사와 관계가 없고 보증을 받지 않았습니다.
+
+MIT 라이선스 고지
+이 소프트웨어로 만든 결과물에는 별도 제약이 없으나, spectral_film_lut를 재배포하거나 코드를 포함할 때는 위 저작권 고지와 MIT 허가 문구를 함께 포함해야 합니다. 전체 라이선스 원문은 위 저장소의 LICENSE 파일에 있습니다.
+
+====================================================================
+컴팩트 분류 LUT 3종 (luts/compact/) 출처와 라이선스
+
+생성 도구와 라이선스, 방식은 위 시네마 분류와 같습니다 (spectral_film_lut, MIT).
+
+쓴 필름과 인화지 조합
+- Fuji Instax Color (즉석 카메라, 인화 없음)      : instax.png
+- Kodak Aerocolor IV + Kodak Supra Endura        : aerocolor.png
+- Fuji Natura 1600 + Fuji CA Pro PDII            : natura-1600.png
+
+데이터시트 기반 근사이며 실제 필름과 똑같지 않습니다. 필름 이름은 흉내 낸 대상을 알리는 표기이고 제조사와 관계가 없습니다.
+
+====================================================================
+추가 실제 필름 LUT 3종 (luts/extra/) 출처와 라이선스
+
+생성 도구와 라이선스, 방식은 위 시네마 분류와 같습니다 (spectral_film_lut, MIT).
+
+- Kodak Vericolor III + Kodak Supra Endura   : vericolor-iii.png (1980년대 인물용 네거티브)
+- Fuji Pro 160S + Fuji CA Pro PDII           : pro-160s.png
+- Kodak Aerochrome III 적외선 (인화 없음)     : aerochrome.png
+
+적외선 필름 Aerochrome은 실제로는 적외선 반사를 담지만, 이 앱은 일반 sRGB 사진을 입력으로 받아 색 변환만 근사합니다. 데이터시트 기반 근사이며 실제 필름과 똑같지 않습니다.
+
+====================================================================
+카메라 느낌 오리지널 룩 (선명한 포지티브, 클래식 크롬풍, 클래식 네거풍)
+
+이 룩들은 리코 GR의 포지티브 필름, 후지 필름 시뮬레이션처럼 카메라가 내부에서 만드는 디지털 색감의 인상만 이 앱의 Oklab 엔진으로 근사한 것입니다. 해당 제조사의 공식 색 프로파일이나 설정값을 복제하거나 포함하지 않았습니다. 상표는 어떤 느낌을 참고했는지 설명하기 위한 표기일 뿐이며 제조사와 관계가 없습니다.

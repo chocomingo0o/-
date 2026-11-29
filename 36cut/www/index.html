@@ -1,0 +1,2453 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>36컷 현상소</title>
+<style>html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}</style>
+</head>
+<body>
+<style>
+/* 레이아웃: 암실 작업대. 넓은 화면은 왼쪽 확대기 아래 인화지(사진), 오른쪽 약품 선반(조절). 휴대폰은 사진이 위에 붙어 있고 선반이 아래로 이어짐 */
+:root{
+  --bg:#141413;
+  --surface:#1c1c1b;
+  --raised:#262625;
+  --line:#383835;
+  --fg:#ece8e1;
+  --muted:#a6a197;
+  --accent:#e8a55a;      /* 암실 안전등 호박색 */
+  --accent-ink:#1b1206;
+  --view:#212121;        /* 사진 주변은 색 판단을 흐리지 않도록 무채색 회색 */
+  --danger:#ff8f80;
+  --ch-r:#ff6d6d; --ch-g:#62d68f; --ch-b:#72abff;
+  --font-body:"Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --font-display:"Barlow Condensed","Arial Narrow","Noto Sans KR",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --radius:10px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}   /* 파일만 따로 열어도 숨김이 동작하도록 직접 넣음 */
+html{height:100%}
+body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{text-wrap:balance;margin:0}
+
+.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);grid-template-rows:auto minmax(0,1fr);gap:12px 20px;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+.bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand h1{font-family:var(--font-display);font-weight:600;font-size:28px;letter-spacing:.01em;line-height:1}
+.brand p{margin:0;color:var(--muted);font-size:12px}
+.bar-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--fg);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:#57564f}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.small{min-height:34px;padding:0 12px;font-size:13px}
+.btn.ghost{background:transparent}
+
+.stage{grid-column:1;grid-row:2;min-height:0;display:flex;flex-direction:column;gap:8px}
+.viewport{position:relative;flex:1;min-height:0;background:var(--view);border-radius:var(--radius);display:grid;place-items:center;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.viewport.drop{outline:2px dashed var(--accent);outline-offset:-8px}
+#view{display:block;max-width:100%;max-height:100%}
+.badge{position:absolute;left:10px;top:10px;right:10px;max-width:34em;padding:8px 12px;border-radius:8px;background:rgba(20,20,19,.82);color:var(--fg);font-size:12.5px;line-height:1.5}
+.badge{display:flex;gap:8px;align-items:flex-start}
+.badge p{margin:0;flex:1;min-width:0}
+.badge strong{color:var(--accent);font-weight:500}
+.badge-x{flex:none;width:28px;height:28px;margin:-4px -6px -4px 0;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
+.badge-x:hover{color:var(--fg)}
+.viewport .vcontrols{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.vcontrols .btn[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.hint{position:absolute;left:12px;bottom:14px;font-size:12px;color:var(--muted);pointer-events:none}
+.notice{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--fg);background:var(--view)}
+.notice p{max-width:28em;margin:0}
+.edge{display:flex;gap:20px;align-items:center;font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;color:var(--accent);text-transform:uppercase;white-space:nowrap;overflow:hidden;min-width:0;padding-inline:4px}
+.edge span{flex:none}
+.edge .grow{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+.panel{grid-column:2;grid-row:2;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:2px 4px 24px 2px;scrollbar-width:thin}
+.panel > *{flex-shrink:0}
+.sec-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec-title h2{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:.04em}
+.cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.cats::-webkit-scrollbar{display:none}
+.cat{flex:none;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;font-size:13px}
+.cat[aria-pressed="true"]{color:var(--bg);background:var(--fg);border-color:var(--fg)}
+.films{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;max-height:min(42vh,440px);overflow-y:auto;padding:4px 4px 14px;margin:-4px -4px 0;scrollbar-width:thin;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent)}
+.film{display:flex;flex-direction:column;gap:3px;padding:0;border:0;background:none;cursor:pointer;text-align:left;color:var(--fg);min-width:0}
+.film canvas{width:100%;aspect-ratio:3/2;border-radius:6px;background:var(--raised);display:block}
+.film[aria-pressed="true"] canvas{outline:2px solid var(--accent);outline-offset:2px}
+.film .nm{font-family:var(--font-display);font-size:15px;font-weight:600;letter-spacing:.01em;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.film .sub{font-size:11px;color:var(--muted);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.film.add canvas{display:none}
+.film.add .addbox{aspect-ratio:3/2;border:1px dashed var(--line);border-radius:6px;display:grid;place-items:center;color:var(--muted);font-size:22px}
+.film-note{margin:0;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:9px 12px;display:flex;flex-direction:column;gap:2px;cursor:pointer;color:inherit;font:inherit}
+.film-note:hover{border-color:#57564f;border-left-color:var(--accent)}
+.film-note:disabled{cursor:default;opacity:1}
+.film-note .nowtag{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+.film-note .nowname{font-family:var(--font-display);font-size:16px;font-weight:600;line-height:1.12;color:var(--fg)}
+.film-note .nowdesc{font-size:12px;line-height:1.45;color:var(--muted)}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;padding:8px 12px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;font-size:14px}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.tabpanel{display:flex;flex-direction:column;gap:14px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center}
+.ctl label{font-size:13.5px}
+.ctl output{font-family:var(--font-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ctl input[type=range]{grid-column:1/-1}
+.ctl .help{grid-column:1/-1;font-size:12px;color:var(--muted);margin:0;line-height:1.45}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:var(--th,4px);border-radius:4px;background:var(--track,var(--line))}
+input[type=range]::-moz-range-track{height:var(--th,4px);border-radius:4px;background:var(--track,var(--line))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--fg);border:3px solid var(--bg);margin-top:calc((var(--th,4px) - 18px)/2);box-shadow:0 0 0 1px var(--line)}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--fg);border:3px solid var(--bg)}
+input[type=range]:focus-visible{outline:none}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--accent)}
+input[type=range]:focus-visible::-moz-range-thumb{box-shadow:0 0 0 3px var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.group{display:flex;flex-direction:column;gap:8px;border:0;padding:0;margin:0;min-width:0}
+.group legend{font-size:13.5px;padding:0;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--muted)}
+.seg input:checked + span{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.check{display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer}
+.check input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.field input[type=date],.field input[type=text],.field input[type=number],.field select{min-height:38px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);max-width:100%}
+.note{font-size:12.5px;color:var(--muted);margin:0}
+.textin{width:100%;min-height:118px;resize:vertical;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-family:var(--font-mono);font-size:12px;line-height:1.5}
+.textin::placeholder{color:#77736b}
+.ctl.off label,.ctl.off output{opacity:.45}
+.notice{gap:12px;align-content:center}
+.note.warn{color:var(--accent)}
+.divider{border:0;border-top:1px solid var(--line);margin:2px 0}
+
+.chart{display:flex;flex-direction:column;gap:6px}
+.chart canvas{width:100%;height:auto;aspect-ratio:2/1;display:block;background:var(--surface);border-radius:8px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+
+.doc{display:flex;flex-direction:column;gap:14px;max-width:65ch}
+.doc h3{font-size:14.5px;font-weight:700}
+.doc p{margin:4px 0 0;font-size:13.5px;color:#d6d1c8}
+.doc a{color:var(--accent)}
+.doc .small{font-size:12px;color:var(--muted)}
+
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:13.5px;box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:50}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:60;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:560px;width:100%;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.sheet-card h2{font-size:17px}
+.sheet-card img{max-width:100%;border-radius:6px;background:var(--view)}
+.sheet-card textarea{width:100%;min-height:160px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;font-family:var(--font-mono);font-size:11px;padding:8px}
+
+@media (max-width:860px){
+  html,body{height:auto}
+  .app{display:block;height:auto}
+  .bar{margin-bottom:10px}
+  .stage{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);height:52vh;height:min(52svh,560px);padding-block:8px;margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px))) calc(-1 * max(16px,env(safe-area-inset-right,0px)));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .panel{overflow:visible;padding:8px 0 40px}
+  .films{display:flex;overflow-x:auto;overflow-y:hidden;max-height:none;gap:10px;padding:4px 4px 8px;scroll-snap-type:x proximity;-webkit-mask-image:none;mask-image:none}
+  .film{flex:0 0 108px;scroll-snap-align:start}
+}
+@media (max-width:520px){.hint{display:none}}
+@media (max-width:860px){
+  .textin,.field input,.field select{font-size:16px}   /* iOS가 입력할 때 화면을 확대하지 않도록 16px */
+  body.typing .stage{height:24svh}                     /* 글을 붙여 넣는 동안 사진을 줄여 입력 칸과 버튼이 보이게 */
+}
+@media (max-width:400px){.tab{padding:8px 7px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<div class="app">
+  <header class="bar">
+    <div class="brand">
+      <h1>36컷 현상소</h1>
+      <p>사진에 필름 색과 질감을 입히는 웹 현상소</p>
+    </div>
+    <div class="bar-actions">
+      <button class="btn" id="btnOpen" type="button">사진 열기</button>
+      <button class="btn primary" id="btnSave" type="button">사진 저장</button>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+    <input type="file" id="lutInput" accept=".cube,.png,image/png" hidden>
+  </header>
+
+  <section class="stage" aria-label="사진 미리보기">
+    <div class="viewport" id="viewport">
+      <canvas id="view" role="img" aria-label="필터를 적용한 사진 미리보기"></canvas>
+      <div class="badge" id="sampleBadge"><p><strong>예시 장면</strong> 직접 그린 노을과 24색 패치(표준 색상표의 근삿값)예요. 사진 열기를 누르거나 사진을 끌어다 놓으세요.</p><button type="button" class="badge-x" id="badgeClose" aria-label="예시 장면 안내 닫기">×</button></div>
+      <span class="hint" id="hint">사진을 누르고 있으면 원본이 보여요</span>
+      <div class="vcontrols">
+        <button class="btn small" id="btnSplit" type="button" aria-pressed="false">나눠 보기</button>
+        <button class="btn small" id="btnCompare" type="button" aria-pressed="false">원본 보기</button>
+      </div>
+    </div>
+    <div class="edge" aria-hidden="true">
+      <span id="edgeFrame">▸ 1A</span>
+      <span class="grow" id="edgeName">PORTRA 400</span>
+      <span>36컷 현상소</span>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="필름과 조절">
+    <section aria-labelledby="filmsTitle" style="display:flex;flex-direction:column;gap:10px">
+      <div class="sec-title"><h2 id="filmsTitle">필름 고르기</h2><span class="note" id="loadState"></span></div>
+      <div class="cats" id="cats" role="group" aria-label="필름 종류"></div>
+      <div class="films" id="films"></div>
+      <button type="button" class="film-note" id="filmNote" aria-label="지금 적용된 필름으로 이동"></button>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="조절 항목">
+      <button class="tab" role="tab" id="tab-adjust" aria-controls="pane-adjust" aria-selected="true" type="button">조절</button>
+      <button class="tab" role="tab" id="tab-effects" aria-controls="pane-effects" aria-selected="false" type="button" tabindex="-1">효과</button>
+      <button class="tab" role="tab" id="tab-finish" aria-controls="pane-finish" aria-selected="false" type="button" tabindex="-1">마감</button>
+      <button class="tab" role="tab" id="tab-look" aria-controls="pane-look" aria-selected="false" type="button" tabindex="-1">룩 만들기</button>
+      <button class="tab" role="tab" id="tab-recipe" aria-controls="pane-recipe" aria-selected="false" type="button" tabindex="-1">레시피</button>
+      <button class="tab" role="tab" id="tab-learn" aria-controls="pane-learn" aria-selected="false" type="button" tabindex="-1">원리</button>
+    </nav>
+
+    <div class="tabpanel" role="tabpanel" id="pane-adjust" aria-labelledby="tab-adjust">
+      <div id="ctlAdjust" class="tabpanel"></div>
+      <div class="chart">
+        <div class="sec-title"><h2>중립 회색 응답</h2><span class="note" id="chartLook"></span></div>
+        <canvas id="chart" width="640" height="320" role="img" aria-label="회색을 넣었을 때 나오는 빨강, 초록, 파랑 값을 그린 곡선"></canvas>
+        <div class="legend"><span><i style="background:var(--ch-r)"></i>빨강</span><span><i style="background:var(--ch-g)"></i>초록</span><span><i style="background:var(--ch-b)"></i>파랑</span><span><i style="background:var(--muted);height:1px"></i>변화 없음</span></div>
+        <p class="note">가로축은 들어온 회색의 밝기(0~255), 세로축은 필름 색을 입힌 뒤의 값이에요. 세 선이 갈라지면 회색에 색이 끼고, 선이 S자로 휘면 대비가 바뀐 거예요.</p>
+      </div>
+      <div class="row"><button class="btn small ghost" type="button" data-reset="adjust">조절 기본값으로</button></div>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="pane-effects" aria-labelledby="tab-effects" hidden>
+      <div id="ctlEffects" class="tabpanel"></div>
+      <div class="row">
+        <button class="btn small" type="button" id="btnReroll">롤 바꾸기</button>
+        <button class="btn small ghost" type="button" data-reset="effects">효과 기본값으로</button>
+      </div>
+      <p class="note">롤 바꾸기를 누르면 입자 무늬와 빛샘 위치가 새로 정해져요.</p>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="pane-finish" aria-labelledby="tab-finish" hidden>
+      <fieldset class="group">
+        <legend>날짜 각인</legend>
+        <label class="check"><input type="checkbox" id="dateOn"> 사진 오른쪽 아래에 날짜 넣기</label>
+        <label class="field">날짜<input type="date" id="dateValue"></label>
+        <div class="seg" role="radiogroup" aria-label="날짜 색">
+          <label><input type="radio" name="dateColor" value="#ff8a2a" checked><span>주황</span></label>
+          <label><input type="radio" name="dateColor" value="#ff4b2b"><span>빨강</span></label>
+          <label><input type="radio" name="dateColor" value="#ffc53d"><span>노랑</span></label>
+        </div>
+        <p class="note">필름 카메라의 날짜 장치처럼 7개 막대로 숫자를 그려요. 사진 정보(EXIF)에 찍은 날짜가 있으면 그 날짜를 먼저 넣어요.</p>
+      </fieldset>
+      <hr class="divider">
+      <fieldset class="group">
+        <legend>테두리</legend>
+        <div class="seg" role="radiogroup" aria-label="테두리">
+          <label><input type="radio" name="frame" value="none" checked><span>없음</span></label>
+          <label><input type="radio" name="frame" value="border"><span>인화 테두리</span></label>
+          <label><input type="radio" name="frame" value="instant"><span>인스턴트</span></label>
+          <label><input type="radio" name="frame" value="film35"><span>35mm 필름</span></label>
+        </div>
+        <p class="note">35mm 필름 테두리는 사진의 긴 변을 필름 화면 36mm로 보고 구멍(퍼포레이션) 간격과 크기를 맞춰 그려요. 실제 필름 화면은 36×24mm(3:2)라서 휴대폰 사진(4:3)처럼 비율이 다른 사진은 필름 띠가 실제 35mm보다 넓게 그려져요.</p>
+      </fieldset>
+      <hr class="divider">
+      <fieldset class="group">
+        <legend>저장 크기</legend>
+        <div class="seg" role="radiogroup" aria-label="저장 크기">
+          <label><input type="radio" name="saveSize" value="full" checked><span>원본 크기</span></label>
+          <label><input type="radio" name="saveSize" value="web"><span>긴 변 2048px</span></label>
+        </div>
+        <p class="note">원본 크기를 골라도 사진은 최대 1,600만 화소, 긴 변 6,000px로 줄여서 저장해요. 테두리를 넣어 전체가 1,600만 화소를 넘으면 사진을 조금 더 줄여요. 휴대폰 메모리가 모자라지 않도록 정한 한도예요.</p>
+      </fieldset>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="pane-look" aria-labelledby="tab-look" hidden>
+      <p class="note" id="lookBase"></p>
+      <div id="ctlLook" class="tabpanel"></div>
+      <fieldset class="group">
+        <legend>흑백</legend>
+        <label class="check"><input type="checkbox" id="lkMono"> 흑백으로 바꾸기</label>
+        <div class="seg" role="radiogroup" aria-label="흑백 필터">
+          <label><input type="radio" name="lkFilter" value="none" checked><span>필터 없음</span></label>
+          <label><input type="radio" name="lkFilter" value="yellow"><span>노랑</span></label>
+          <label><input type="radio" name="lkFilter" value="red"><span>빨강</span></label>
+          <label><input type="radio" name="lkFilter" value="green"><span>초록</span></label>
+        </div>
+        <p class="note">흑백 필름으로 찍을 때 렌즈 앞에 색 필터를 끼우면 필터와 같은 색의 빛은 잘 통과하고 보색 빛은 많이 흡수돼요. 빨강 필터는 파란빛과 초록빛을 막아서 파란 하늘이 어둡게 찍혀요.</p>
+      </fieldset>
+      <hr class="divider">
+      <label class="field">룩 이름<input type="text" id="lkName" maxlength="20" value="내 룩 1"></label>
+      <div class="row">
+        <button class="btn small primary" type="button" id="btnSaveLook">내 룩으로 저장</button>
+        <button class="btn small" type="button" id="btnHald">Hald PNG 내보내기</button>
+        <button class="btn small" type="button" id="btnCube">.cube 내보내기</button>
+      </div>
+      <p class="note">Hald PNG는 512×512 픽셀 이미지 한 장에 64×64×64 색 대응표를 담아요. .cube는 33×33×33 격자를 글자로 적은 파일이고, 파일 저장 규칙 때문에 zip으로 묶어 내보내요. 둘 다 다른 사진 편집 프로그램의 LUT 기능에 넣어 쓸 수 있어요.</p>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="pane-recipe" aria-labelledby="tab-recipe" hidden>
+      <p class="note">리코 GR의 레시피 값을 넣거나 레시피 글을 붙여 넣으면 이 앱의 색 엔진으로 비슷한 느낌을 내요. 카메라의 실제 색 처리를 가져온 게 아니라서 카메라 사진과 똑같지는 않아요.</p>
+      <p class="note warn" id="rcStatus"></p>
+      <div class="row" id="rcUndoRow" hidden>
+        <button class="btn small" type="button" id="btnRcUndo">되돌리기</button>
+        <span class="note" id="rcUndoNote"></span>
+      </div>
+      <fieldset class="group">
+        <legend>레시피 글 붙여 넣기</legend>
+        <textarea id="rcText" class="textin" rows="6" spellcheck="false" aria-label="레시피 글" aria-describedby="rcTextHelp" placeholder="Image Control: Positive Film&#10;Saturation: +2&#10;White Balance: Daylight, A2 G1"></textarea>
+        <p class="note" id="rcTextHelp">영어와 한국어 표기를 모두 읽어요. 웹 페이지의 표나 카드에서 복사해 항목과 값이 다른 줄에 있어도 읽어요.</p>
+        <div class="row">
+          <button class="btn small primary" type="button" id="btnRcParse">글 읽어 오기</button>
+          <button class="btn small ghost" type="button" id="btnRcClear">글 지우기</button>
+        </div>
+        <p class="note" id="rcReport" role="status"></p>
+      </fieldset>
+      <hr class="divider">
+      <label class="field">기본 이미지<select id="rcBase" aria-describedby="rcBaseNote rcBaseHint"></select></label>
+      <p class="note" id="rcBaseNote"></p>
+      <p class="note" id="rcBaseHint">카메라처럼 기본 이미지를 바꾸면 아래 칸이 그레인 효과까지 그 이미지의 처음 값으로 돌아가요. 화이트 밸런스와 노출 보정은 그대로예요.</p>
+      <fieldset class="group" id="rcCrossBox" hidden>
+        <legend>컬러 톤</legend>
+        <div class="seg" role="radiogroup" aria-label="크로스 프로세스 컬러 톤">
+          <label><input type="radio" name="rcCross" value="1" checked><span>파랑(기본)</span></label>
+          <label><input type="radio" name="rcCross" value="2"><span>자홍</span></label>
+          <label><input type="radio" name="rcCross" value="3"><span>노랑</span></label>
+        </div>
+      </fieldset>
+      <div id="ctlRecipe" class="tabpanel"></div>
+      <label class="field" id="rcToneColorBox">토닝 색<select id="rcToneColor">
+        <option value="">칸의 +와 -를 따름</option><option value="sepia">세피아</option><option value="red">빨강</option><option value="green">초록</option><option value="blue">파랑</option><option value="purple">보라</option><option value="bw" id="rcToneBw">흑백(HDR풍 전용)</option>
+      </select></label>
+      <label class="field" id="rcFilterBox">필터 효과<select id="rcFilter" aria-describedby="rcFilterNote">
+        <option value="none">없음</option><option value="f1">1 (청록 계열)</option><option value="f2">2 (노랑 계열, 추측)</option><option value="f3">3 (빨강 계열, 추측)</option><option value="f4">4 (진한 빨강 계열)</option>
+        <optgroup label="색 이름으로 적힌 레시피"><option value="yellow">노랑</option><option value="orange">주황</option><option value="red">빨강</option><option value="green">초록</option><option value="blue">파랑</option></optgroup>
+      </select></label>
+      <p class="note" id="rcFilterNote">카메라는 번호로만 보여 줘요. 2와 3의 색은 추측이에요. 자세한 내용은 원리 탭에 있어요.</p>
+      <fieldset class="group">
+        <legend>그레인 효과</legend>
+        <div class="seg" role="radiogroup" aria-label="그레인 효과 세기">
+          <label><input type="radio" name="rcGrain" value="0" checked><span>끔</span></label>
+          <label><input type="radio" name="rcGrain" value="1"><span>약</span></label>
+          <label><input type="radio" name="rcGrain" value="2"><span>중</span></label>
+          <label><input type="radio" name="rcGrain" value="3"><span>강</span></label>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="그레인 크기" id="rcGrainSizeBox">
+          <label><input type="radio" name="rcGrainSize" value="1"><span>작게</span></label>
+          <label><input type="radio" name="rcGrainSize" value="2" checked><span>보통</span></label>
+          <label><input type="radio" name="rcGrainSize" value="3"><span>크게</span></label>
+        </div>
+      </fieldset>
+      <hr class="divider">
+      <fieldset class="group">
+        <legend>화이트 밸런스</legend>
+        <label class="field">설정<select id="rcWb">
+          <option value="auto">자동</option><option value="daylight">주광</option><option value="shade">그늘</option><option value="cloudy">흐림</option>
+          <option value="fl-d">형광등 D(주광색)</option><option value="fl-n">형광등 N(주백색)</option><option value="fl-w">형광등 W(백색)</option><option value="fl-l">형광등 L(전구색)</option>
+          <option value="tungsten">텅스텐(백열등)</option><option value="cte">CTE</option><option value="kelvin">색온도 직접 입력</option>
+        </select></label>
+        <label class="field" id="rcKelvinBox" hidden>색온도(K)<input type="number" id="rcKelvin" min="2500" max="10000" step="100" inputmode="numeric"></label>
+        <p class="note" id="rcWbNote"></p>
+        <div id="ctlRecipeWb" class="tabpanel"></div>
+      </fieldset>
+      <div id="ctlRecipeEv" class="tabpanel"></div>
+      <label class="check"><input type="checkbox" id="rcUseEv" checked> 노출 보정을 조절 탭의 노출에 넣기</label>
+      <fieldset class="group">
+        <legend>출처마다 방향이 다른 항목</legend>
+        <label class="check"><input type="checkbox" id="rcShadingFlip"> 셰이딩 +를 가장자리가 어두워지는 쪽으로 읽기</label>
+        <label class="check"><input type="checkbox" id="rcShadowFlip"> 대비(섀도) +를 그림자가 더 어두워지는 쪽으로 읽기</label>
+        <p class="note">GR 설명서로 방향을 확인하지 못한 두 항목이에요. 레시피를 만든 사람이 반대로 썼다면 켜 주세요. 저장한 레시피와 예시에도 적용돼요.</p>
+      </fieldset>
+      <hr class="divider">
+      <label class="field">레시피 이름<input type="text" id="rcName" maxlength="20" value="내 레시피 1"></label>
+      <div class="row">
+        <button class="btn small primary" type="button" id="btnRcSave">내 레시피로 저장</button>
+        <button class="btn small" type="button" id="btnRcCopy">레시피 글로 복사</button>
+        <button class="btn small ghost" type="button" id="btnRcReset">처음 값으로</button>
+      </div>
+      <p class="note">레시피를 불러오면 효과 탭의 입자, 비네팅, 클래리티와 조절 탭의 노출이 레시피에 맞춰 바뀌어요. 할레이션, 확산, 빛샘은 카메라에 없는 필름 효과라서 그대로 두니, 필요 없으면 효과 탭에서 꺼 주세요. 샤프니스, 노이즈 감소처럼 흉내 내지 않는 항목은 읽고 넘어가요.</p>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="pane-learn" aria-labelledby="tab-learn" hidden>
+      <div class="doc">
+        <div><h3>3D LUT은 색 대응표예요</h3>
+          <p>들어온 색(빨강, 초록, 파랑 값)마다 나갈 색을 적어 둔 표예요. 256×256×256, 약 1,678만 가지 색을 모두 적으면 너무 크기 때문에 이 앱의 필름 LUT은 64×64×64, 262,144개 격자점만 적어 둬요. 격자점 사이의 색은 둘레의 격자점 8개에서 삼선형 보간으로 계산하고, 이 계산은 그래픽 처리 장치(GPU)가 3D 텍스처로 처리해요.</p></div>
+        <div><h3>Hald CLUT은 표를 그림 한 장에 펼친 것</h3>
+          <p>레벨 8 Hald 이미지는 512×512 픽셀이에요. 픽셀 수 262,144가 64³과 같아서 픽셀 하나에 격자점 하나가 들어가요. 왼쪽 위부터 차례로 읽으면 빨강 값이 가장 빨리 바뀌고, 그다음 초록, 마지막에 파랑이 바뀌어요. 보정하지 않은 Hald 이미지에 사진 편집 앱으로 색 보정을 한 뒤 PNG로 저장하면 그 보정이 그대로 LUT이 돼요. 보정하지 않은 Hald 이미지는 오리지널의 무보정을 고른 뒤 룩 만들기 탭에서 Hald PNG 내보내기를 누르면 받을 수 있어요. 다만 위치나 둘레 픽셀과 상관없이 색만 바꾸는 보정만 담겨요. 비네팅이나 입자처럼 위치에 따라 달라지는 효과와 선명도, 부분 대비, 노이즈 제거처럼 둘레 픽셀을 보고 계산하는 효과는 담기지 않아요.</p></div>
+        <div><h3>빛의 양을 바꾸는 효과는 선형값으로 계산해요</h3>
+          <p>사진 파일의 sRGB 값은 사람 눈의 감각에 맞춰 비선형으로 저장돼 있어서 값이 2배라고 빛의 양이 2배는 아니에요. 그래서 노출, 할레이션, 빛샘, 비네팅처럼 필름에 닿는 빛의 양을 바꾸는 효과는 먼저 빛의 양에 비례하는 선형값으로 바꿔 계산하고, 다시 sRGB로 바꾼 뒤 필름 LUT에 넣어요. 노출 +1 EV는 빛의 양을 2배로 늘린다는 뜻이에요.</p></div>
+        <div><h3>할레이션</h3>
+          <p>빛의 일부는 감광 유제층을 지나 필름 베이스까지 들어갔다가 베이스 뒷면에서 반사돼 유제층을 다시 노광시켜요. 반사되는 빛은 아주 적어서 아주 밝은 부분 둘레에서만 빛 번짐이 눈에 띄어요. 컬러 필름은 베이스에 가장 가까운 층이 빨간빛에 반응하는 층이라 번짐이 붉게 나타나요. 대부분의 필름에는 이 반사를 줄이는 할레이션 방지층이 있고, 영화용 필름의 뒷면 방지층(렘젯)을 없앤 필름에서는 붉은 번짐이 특히 뚜렷해요.</p></div>
+        <div><h3>입자(그레인)</h3>
+          <p>필름 유제 속 할로젠화 은 결정이 빛을 받고 현상되면 흑백 필름에는 은 알갱이가, 컬러 필름에는 염료 구름이 남아요. 알갱이나 염료 구름은 무작위로 흩어져 있어서 고르게 칠해진 면에서도 오돌토돌한 질감으로 보여요. 감도가 높은 필름일수록 대체로 결정이 커서 입자가 굵어요. 이 앱은 입자 크기를 사진 긴 변을 기준으로 정해서 사진 크기가 달라도 입자가 차지하는 비율은 같고, 중간 밝기에서 입자가 가장 강하게 보이도록 단순하게 만들었어요.</p></div>
+        <div><h3>비네팅</h3>
+          <p>렌즈 축에서 비스듬히 들어오는 빛은 각도 θ가 커질수록 조도가 cos⁴θ에 비례해 줄어요. 이것을 자연 비네팅이라고 해요. 여기에 렌즈 안쪽 테두리가 비스듬한 빛을 일부 가리는 광학적 비네팅이나 후드와 필터가 빛을 가리는 기계적 비네팅이 더해지면 사진 가장자리가 더 어두워져요. 이 앱은 cos⁴θ 모양의 감쇠를 선형값에 곱해요. 비네팅을 -로 두면 반대로 가장자리가 밝아지는데, 렌즈에서 생기는 현상이 아니라 주변부 밝기를 지나치게 보정한 것과 같아요.</p></div>
+        <div><h3>특성 곡선</h3>
+          <p>필름이 빛에 반응하는 모습은 노광량의 로그와 현상된 농도의 관계를 그린 특성 곡선(H&amp;D 곡선)으로 나타내요. 곡선의 아래쪽(토)과 위쪽(숄더)은 기울기가 완만해서 아주 어둡거나 아주 밝은 부분의 변화가 부드럽게 눌려요. 조절 탭의 중립 회색 응답 그래프는 지금 고른 룩이 회색을 어떻게 바꾸는지 보여 줘요. 가로축과 세로축이 노광량의 로그와 농도가 아니라 들어온 값과 나온 값이라서 필름 자체의 특성 곡선과는 다른 그래프예요. 필름 LUT이라면 그 필름으로 찍고 현상해서 얻은 최종 사진(인화하거나 스캔한 결과)의 색을 흉내 낸 곡선이에요. 슬라이드 필름과 인스턴트 필름은 따로 인화하는 과정이 없어요.</p></div>
+        <div><h3>LUT과 효과를 따로 계산하는 이유</h3>
+          <p>LUT은 픽셀의 위치나 둘레 픽셀과 상관없이 그 픽셀의 색만 보고 출력 색을 정해요. 할레이션과 확산은 둘레의 밝은 빛을 모아야 하고, 비네팅과 빛샘은 위치에 따라 세기가 달라요. 그래서 이런 효과는 LUT과 따로 계산해요.</p></div>
+        <hr class="divider">
+        <div><h3>필름 시뮬레이션 LUT 출처</h3>
+          <p>필름 이름이 붙은 LUT 18종은 RawTherapee Film Simulation Collection(2015-09-20)에서 왔어요. 제작자는 Pat David, Pavlov Dmitry, Michael Ezra이고 라이선스는 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko" target="_blank" rel="noopener">CC BY-SA 4.0</a>이에요. 원래 배포처는 <a href="https://rawpedia.rawtherapee.com/Film_Simulation" target="_blank" rel="noopener">RawPedia의 Film Simulation 문서</a>이고, 파일은 <a href="https://github.com/cedeber/hald-clut/tree/3b3180f82d4dcea1e6e8c5648473539a910d7f49/HaldCLUT/Film%20Simulation" target="_blank" rel="noopener">cedeber/hald-clut 저장소의 Film Simulation 폴더</a>에서 받았어요. 저장소 첫 화면에는 GPL-3.0이 표시되지만, 이 폴더에 든 RawTherapee 원본 README.txt에 적힌 CC BY-SA 4.0을 따라요.</p>
+          <p>바꾼 점: 레벨 12 Hald(144×144×144 격자)를 레벨 8(64×64×64 격자)로 삼선형 보간해 다시 만들었고, 감마 정보가 없는 8비트 PNG로 저장했어요. 바꾼 LUT 파일도 CC BY-SA 4.0으로 배포해요. 자세한 내용은 LUT 파일과 함께 올린 <a href="luts/ATTRIBUTION.txt" target="_blank" rel="noopener">ATTRIBUTION.txt</a>에 적어 두었어요.</p>
+          <p class="small">필름 이름은 어떤 필름을 흉내 냈는지 알리기 위한 표기예요. LUT 제작자와 이 앱은 해당 상표를 가진 회사와 관계가 없고, 실제 필름과 같은 색을 보장하지 않아요.</p></div>
+        <div><h3>시네마와 컴팩트 필름은 분광 물리 시뮬레이션이에요</h3>
+          <p>시네마 7종과 컴팩트 3종, 그리고 네거티브의 Vericolor III와 Pro 160S, 크로스 프로세스의 Aerochrome 적외선은 RawTherapee 모음처럼 미리 만들어진 Hald이 아니라, 필름 데이터시트의 분광 감도와 농도 곡선으로부터 빛이 유제에 반응하는 과정을 계산해 만든 거예요. 네거티브 필름이 빛을 받아 상을 만들고(1단계), 그 네거티브를 인화지에 비춰 최종 색이 되는(2단계) 과정을 그대로 흉내 내요. 그래서 같은 네거티브라도 어떤 인화지에 인화하느냐에 따라 색이 달라져요.</p>
+          <p>계산에는 <a href="https://github.com/JanLohse/spectral_film_lut" target="_blank" rel="noopener">spectral_film_lut</a>(제작 Jan Lohse, MIT 라이선스)을 썼어요. 이 앱은 그 코드로 입력 sRGB 색마다 나올 색을 계산해 64×64×64 Hald로 구웠어요. 시네마는 Vision3 250D와 500T, Eterna 500을 극장 인화지(Kodak 2383, Fuji 3513DI)에 인화한 것, Gold 200과 C200을 사진 인화지에 인화한 것, 슬라이드 Ektachrome 100D, 흑백 영화용 Double-X 5222예요. 컴팩트는 즉석 카메라용 Instax, 항공 측량용 Aerocolor, 어두운 곳용 Natura 1600이에요. 네거티브에는 1980년대 인물용 Vericolor III와 후지 Pro 160S를, 크로스 프로세스에는 적외선 필름 Aerochrome을 더했어요. 적외선 필름은 실제로는 적외선 반사를 담지만, 이 앱은 일반 sRGB 사진을 넣어 초현실적인 색 변환으로만 흉내 내요.</p>
+          <p class="small">데이터시트 기반 근사라서 실제 필름과 똑같지는 않아요. 특히 층간 상호작용처럼 공개되지 않은 특성은 단순하게 가정했어요. 텅스텐 필름인 500T는 장면 색온도를 낮게 잡아 야간 느낌의 청록 색조가 나도록 만들었어요.</p></div>
+        <div><h3>카메라 레시피를 흉내 내는 방법</h3>
+          <p>리코 GR의 레시피는 기본 이미지 하나와 채도, 색상, 하이/로우 키, 대비 같은 -4~+4 칸의 값, 그리고 화이트 밸런스와 그 보정값으로 이루어져요. 이 앱은 기본 이미지마다 공식 설명과 리뷰에서 모은 인상(대비, 채도, 색이 기우는 방향)을 Oklab 엔진 값으로 정해 두고, 칸의 값을 그 위에 더해 색 대응표를 만들어요. 카메라 안의 실제 색 처리 데이터를 쓰지 않아서 같은 레시피라도 카메라로 찍은 사진과 똑같지는 않아요.</p>
+          <p>카메라 화면의 칸 값은 기본 이미지마다 처음 놓이는 자리가 달라요. 예를 들어 포지티브 필름은 대비 +3, 네거티브 필름은 키 +1에서 시작한다고 알려져 있어요. 그래서 레시피 글에 적히지 않은 칸은 0이 아니라 그 자리로 채워요.</p>
+          <p>화이트 밸런스는 카메라가 가정한 빛의 색을 중립(무채색)으로 만드는 계산이에요. 이 앱은 사진이 약 5200K 햇빛 아래에서 중립으로 맞춰졌다고 가정하고, 레시피가 가정하는 빛과의 차이만큼 색을 옮겨요. 두 빛의 흰색은 플랑크 궤적 근사식(Kang 외, 2002)으로 구하고, 색을 옮기는 계산은 브래드퍼드 색순응 행렬로 해요. 실제 햇빛은 흑체가 아니라서 색좌표가 플랑크 궤적보다 아주 조금 초록 쪽에 있지만, 그 차이는 회색에서 눈으로 거의 구별되지 않을 만큼 작아서 무시했어요. 카메라를 실제 빛보다 낮은 색온도로 맞추면 파란빛을 더해서 사진이 푸르러지고, 높게 맞추면 따뜻해져요.</p>
+          <p>흑백 기본 이미지의 필터 효과는 카메라에 1~4 번호로만 나와요. 이 앱은 GR 사용자가 잰 채널 비율을 따라 1을 청록 쪽 필터처럼, 4를 파란빛과 초록빛을 아예 빼는 디지털 혼합으로 계산하고, 2와 3은 노랑과 빨강 필터로 추측했어요. 4는 실제 유리 필터로는 만들 수 없을 만큼 강해요. 레시피에 색 이름이 적혀 있으면 그 색의 실제 필터처럼 제 색 빛은 잘 통과시키고 보색 빛은 막아서, 빨강 필터를 쓰면 파란 하늘이 어두워져요.</p>
+          <p class="small">설정의 뜻과 방향은 리코 GR 공식 블로그와 펜탁스 커스텀 이미지 공식 설명을 먼저 따랐고, 공식 설명이 없는 부분은 RicohCookBook 같은 사용자 정리와 리뷰를 참고했어요. 셰이딩과 대비(섀도)의 방향, 필터 효과 2와 3의 색, 화이트 밸런스 보정 한 칸의 크기, 프리셋의 색온도는 공개된 값이 없어 추측으로 정했어요. 레시피 분류의 예시 7개는 이 앱이 직접 정한 값이에요. RICOH와 GR은 해당 회사의 상표이고, 이 앱은 그 회사와 관계가 없고 보증을 받지 않았어요.</p></div>
+        <div><h3>오리지널 룩과 색 계산</h3>
+          <p class="small">오리지널 룩은 이 앱이 직접 정한 값으로 계산한 LUT이에요. 채도와 색상 계산에는 Björn Ottosson이 공개한 Oklab 색 공간을 썼어요. 선명한 포지티브, 클래식 크롬풍, 클래식 네거풍은 리코나 후지 같은 카메라가 안에서 만드는 디지털 색감의 느낌만 이 엔진으로 근사한 것이고, 그 회사들의 공식 색 설정을 가져온 게 아니에요. 직접 만든 룩과 가져온 LUT은 이 기기 안에서만 처리하고 어디에도 올리지 않아요.</p></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-card">
+    <h2 id="sheetTitle">파일 저장</h2>
+    <p class="note" id="sheetText"></p>
+    <img id="sheetImg" alt="저장할 이미지" hidden>
+    <textarea id="sheetTextarea" readonly hidden aria-label="파일 내용"></textarea>
+    <div class="row">
+      <button class="btn small" type="button" id="sheetCopy" hidden>내용 복사</button>
+      <button class="btn small primary" type="button" id="sheetClose">닫기</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" aria-hidden="true" hidden></div>
+<div class="sr-only" id="sr" role="status" aria-live="polite"></div>
+
+<script>
+// 안드로이드 앱 안: 파일 저장을 앱 쪽 MediaStore 저장으로 넘김(앱의 downloads.save와 같은 모양)
+(function () {
+  var A = window.Film36Android; if (!A) return;
+  function fail(m) { var e = new Error(m); e.code = 'failed'; return e; }
+  async function save(o) {
+    var blob = o.data instanceof Blob ? o.data : new Blob([o.data]);
+    var id = A.open(String(o.filename || '36cut'), blob.type || 'application/octet-stream');
+    if (!id) throw fail('open');
+    var buf = new Uint8Array(await blob.arrayBuffer()), STEP = 786432;   // 3의 배수 바이트씩 base64로 보냄
+    for (var i = 0; i < buf.length; i += STEP) {
+      var part = buf.subarray(i, i + STEP), s = '';
+      for (var j = 0; j < part.length; j += 0x8000) s += String.fromCharCode.apply(null, part.subarray(j, j + 0x8000));
+      if (!A.write(id, btoa(s))) throw fail('write');
+    }
+    var r = A.close(id);
+    if (r !== 'saved') throw fail(r);
+    return { status: 'saved' };
+  }
+  window.claude = { use: async function (n) { return n === 'downloads' ? { save: save } : null; } };
+})();
+</script>
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const D2R = Math.PI / 180;
+
+/* ================= 필름 목록 ================= */
+const CATS = [
+  ['all', '전체'], ['neg', '컬러 네거티브'], ['slide', '슬라이드'], ['instant', '인스턴트'],
+  ['bw', '흑백'], ['cross', '크로스 프로세스'], ['cinema', '시네마'], ['compact', '컴팩트'], ['orig', '오리지널'], ['recipe', '레시피'], ['import', '가져온 LUT']
+];
+// [파일 이름, 표시 이름, 제조사, 분류, 설명]
+const HALD = [
+  ['kodak-portra-400-2', 'Portra 400', 'Kodak', 'neg', '인물 사진용 네거티브. 피부색이 자연스럽고 대비가 낮은 편'],
+  ['kodak-portra-160-nc-2', 'Portra 160 NC', 'Kodak', 'neg', 'Portra 160 중 채도와 대비를 낮춘 NC 버전'],
+  ['kodak-portra-800-2', 'Portra 800', 'Kodak', 'neg', 'Portra의 ISO 800 고감도 버전'],
+  ['kodak-ektar-100', 'Ektar 100', 'Kodak', 'neg', '채도가 높고 입자가 고운 ISO 100 네거티브'],
+  ['fuji-400h-2', 'Pro 400H', 'Fuji', 'neg', '밝고 옅은 색감으로 알려진 ISO 400 네거티브'],
+  ['fuji-superia-400-2', 'Superia 400', 'Fuji', 'neg', '일상용 ISO 400 네거티브'],
+  ['agfa-vista-200', 'Vista 200', 'Agfa', 'neg', '일상용 ISO 200 네거티브'],
+  ['fuji-velvia-50', 'Velvia 50', 'Fuji', 'slide', '채도와 대비가 매우 높은 풍경용 슬라이드 필름'],
+  ['fuji-provia-100f', 'Provia 100F', 'Fuji', 'slide', '색을 비교적 중립으로 표현하는 슬라이드 필름'],
+  ['fuji-astia-100f', 'Astia 100F', 'Fuji', 'slide', '대비를 낮춰 피부를 부드럽게 표현하는 슬라이드 필름'],
+  ['kodak-kodachrome-64', 'Kodachrome 64', 'Kodak', 'slide', '발색제가 필름이 아니라 현상액에 들어 있어서 현상하면서 층마다 염료가 생기는 슬라이드 필름'],
+  ['fuji-fp-100c-3', 'FP-100C', 'Fuji', 'instant', '현상이 끝나면 사진(양화)과 음화를 서로 떼어 내는 방식의 인스턴트 필름'],
+  ['polaroid-690-3', 'Polaroid 690', 'Polaroid', 'instant', '폴라로이드 인스턴트 필름'],
+  ['polaroid-time-zero-expired-4', 'Time Zero 만료', 'Polaroid', 'instant', '유효 기간이 지난 Time Zero 필름 느낌'],
+  ['lomography-x-pro-slide-200', 'X-Pro Slide 200', 'Lomography', 'cross', '슬라이드 필름을 네거티브 약품(C-41)으로 현상한 느낌'],
+  ['kodak-tri-x-400-2', 'Tri-X 400', 'Kodak', 'bw', '오래 쓰여 온 ISO 400 흑백 필름'],
+  ['ilford-hp5-plus-400', 'HP5 Plus 400', 'Ilford', 'bw', 'ISO 400 흑백 필름'],
+  ['fuji-neopan-acros-100', 'Neopan Acros 100', 'Fuji', 'bw', '입자가 고운 ISO 100 흑백 필름'],
+  // 시네마: 분광 물리 시뮬레이션(spectral_film_lut, MIT). 네거티브 + 인화지 2단계를 거친 색을 흉내 냄
+  ['cinema/vision3-250d', 'Vision3 250D', 'Kodak', 'cinema', '영화용 데이라이트 네거티브(5207)를 극장 인화지(2383)로 인화한 색. ISO 250, 2009년'],
+  ['cinema/vision3-500t', 'Vision3 500T', 'Kodak', 'cinema', '영화용 텅스텐 고감도 네거티브(5219)의 야간 색감. 그림자가 청록으로 기울어요. ISO 500, 2007년'],
+  ['cinema/eterna-500', 'Eterna 500', 'Fuji', 'cinema', '후지 영화용 네거티브를 후지 인화지(3513DI)로 인화한 색. 차분한 녹색감이 특징'],
+  ['cinema/gold-200', 'Gold 200', 'Kodak', 'cinema', '따뜻한 일상용 네거티브(C-41)를 인화지(Supra Endura)로 인화한 색. ISO 200'],
+  ['cinema/fuji-c200', 'C200', 'Fuji', 'cinema', '후지 일상용 네거티브를 후지 인화지로 인화한 색. 그림자가 서늘해요. ISO 200'],
+  ['cinema/ektachrome-100d', 'Ektachrome 100D', 'Kodak', 'cinema', '현상한 그대로 보는 슬라이드(리버설) 필름. 맑고 서늘한 색. ISO 100'],
+  ['cinema/doublex-5222', 'Double-X 5222', 'Kodak', 'cinema', '여러 영화에 쓰인 흑백 영화용 네거티브. 중간 대비의 고전적 질감. ISO 250'],
+  // 컴팩트: 똑딱이와 일회용, 인스턴트 카메라에 쓰는 소비자용 필름 (분광 물리 시뮬레이션, MIT)
+  ['compact/instax', 'Instax', 'Fuji', 'compact', '즉석 카메라용 인스턴트 필름. 대비가 낮아 뽀얗고 부드러운 색. ISO 800'],
+  ['compact/aerocolor', 'Aerocolor', 'Kodak', 'compact', '요즘 재포장 필름의 바탕이 되는 항공 측량용 네거티브. 맑고 서늘한 색. ISO 125'],
+  ['compact/natura-1600', 'Natura 1600', 'Fuji', 'compact', '어두운 곳용 고감도 네거티브. 들뜬 그림자와 따뜻한 밤 색. ISO 1600'],
+  // 추가 실제 필름 (분광 물리 시뮬레이션, MIT)
+  ['extra/vericolor-iii', 'Vericolor III', 'Kodak', 'neg', '1980년대 인물용 네거티브. 따뜻하고 차분한 옛 포트레이트 색. ISO 160'],
+  ['extra/pro-160s', 'Pro 160S', 'Fuji', 'neg', '후지 인물용 네거티브. 피부가 부드럽고 그림자가 서늘해요. ISO 160'],
+  ['extra/aerochrome', 'Aerochrome 적외선', 'Kodak', 'cross', '적외선 감광 필름. 색이 크게 뒤바뀌는 특수한 룩이에요. sRGB 사진에는 초현실적 청록 색으로 나타나요. ISO 40']
+];
+const PARAM_DEFAULT = { contrast: 0, fade: 0, sat: 0, warmth: 0, cross: 0, green: 0, shHue: 220, shAmt: 0, hiHue: 60, hiAmt: 0, mono: false, filter: 'none' };
+const ORIGINALS = [
+  { id: 'o-plain', name: '무보정', sub: '색은 그대로 두고 효과만 써요', p: {} },
+  { id: 'o-summer', name: '늦여름 오후', sub: '따뜻한 밝은 부분과 옅은 페이드', p: { contrast: .15, fade: .35, sat: -.1, warmth: .5, hiHue: 65, hiAmt: .5, shHue: 220, shAmt: .25, cross: .2 } },
+  { id: 'o-dawn', name: '푸른 새벽', sub: '차가운 그림자와 낮은 채도', p: { contrast: -.1, fade: .45, sat: -.3, warmth: -.45, shHue: 235, shAmt: .6, hiHue: 200, hiAmt: .15 } },
+  { id: 'o-cinema', name: '극장 조명', sub: '청록 그림자와 주황 밝은 부분', p: { contrast: .3, sat: -.05, cross: .6, shHue: 205, shAmt: .55, hiHue: 55, hiAmt: .45, green: .5 } },
+  { id: 'o-album', name: '바랜 앨범', sub: '붉게 바래고 들뜬 검정', p: { contrast: -.25, fade: .85, sat: -.35, warmth: .3, shHue: 340, shAmt: .45, hiHue: 70, hiAmt: .3 } },
+  { id: 'o-redbw', name: '빨강 필터 흑백', sub: '파란 하늘이 어두워지는 흑백', p: { mono: true, filter: 'red', contrast: .45, fade: .1 } },
+  { id: 'o-softbw', name: '부드러운 흑백', sub: '대비가 낮은 흑백', p: { mono: true, filter: 'none', contrast: -.15, fade: .35 } },
+  { id: 'o-vivid', name: '선명한 포지티브', sub: '컴팩트 카메라의 쨍한 포지티브 느낌 근사', p: { contrast: .42, sat: .28, green: .12, shHue: 225, shAmt: .12 } },
+  { id: 'o-chrome', name: '클래식 크롬풍', sub: '채도를 낮춘 다큐멘터리풍 디지털 색 느낌 근사', p: { sat: -.32, contrast: .12, warmth: -.06, shHue: 150, shAmt: .18, fade: .1 } },
+  { id: 'o-classicneg', name: '클래식 네거풍', sub: '호박빛 밝은 부분과 청록 그림자의 디지털 색 느낌 근사', p: { cross: .3, warmth: .18, sat: -.05, contrast: .15, hiHue: 60, hiAmt: .22, shHue: 210, shAmt: .28 } }
+];
+
+/* ================= 저장소(이 기기에만) ================= */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('film36.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('film36.' + k, JSON.stringify(v)); } catch { /* 저장 못 해도 앱은 동작 */ } }
+};
+
+/* ================= 상태 ================= */
+const DEF = {
+  adjust: { mix: 100, exposure: 0, temp: 0, tint: 0, fade: 0 },
+  effects: { grain: 35, grainSize: 40, halation: 30, bloom: 10, vignette: 20, clarity: 0, leak: 0 },
+  finish: { dateOn: false, dateColor: '#ff8a2a', frame: 'none', saveSize: 'full' }
+};
+const saved = store.get('settings', {});
+const state = {
+  adjust: { ...DEF.adjust, ...(saved.adjust || {}) },
+  effects: { ...DEF.effects, ...(saved.effects || {}) },
+  finish: { ...DEF.finish, ...(saved.finish || {}) },
+  lookId: saved.lookId || 'kodak-portra-400-2',
+  cat: 'all',
+  seed: saved.seed || 20261015,
+  frameNo: store.get('frameNo', 1),
+  date: '',
+  compare: false,
+  split: false,
+  splitX: 0.5,
+  draft: null // 룩 만들기에서 고치는 중인 값
+};
+let saveTimer = 0;
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => store.set('settings', { adjust: state.adjust, effects: state.effects, finish: state.finish, lookId: state.lookId, seed: state.seed }), 300);
+}
+
+/* ================= 룩 목록 ================= */
+const looks = new Map();
+function addLook(l) { looks.set(l.id, { status: 'idle', lut: null, thumbDirty: true, ...l }); }
+HALD.forEach(([id, name, maker, cat, sub]) => addLook({ id, name, maker, cat, sub, kind: 'hald', file: 'luts/' + id + '.png' }));
+ORIGINALS.forEach(o => addLook({ id: o.id, name: o.name, cat: 'orig', sub: o.sub, kind: 'param', params: { ...PARAM_DEFAULT, ...o.p } }));
+store.get('myLooks', []).forEach(m => { if (m && m.id && m.params) addLook({ id: m.id, name: m.name, cat: 'orig', sub: '내가 만든 룩', kind: 'param', params: { ...PARAM_DEFAULT, ...m.params }, mine: true }); });
+
+/* ================= 색 계산 도구 ================= */
+const toLin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+const toSrgb = l => { l = clamp(l, 0, 1); return l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055; };
+// Oklab 변환 (Björn Ottosson 공개 공식)
+function linToOklab(r, g, b) {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+          1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+          0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+}
+function oklabToLin(L, a, b) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+}
+// 0, 0.5, 1은 그대로 두고 가운데 기울기는 1+s, 양 끝 기울기는 1-2s로 바꾸는 S자 곡선 (-1 ≤ s ≤ 0.5면 단조 증가)
+const sCurve = (x, s) => x + 2 * s * x * (1 - x) * (2 * x - 1);
+const MONO_W = { none: [0.2126, 0.7152, 0.0722], yellow: [0.27, 0.69, 0.04], red: [0.62, 0.35, 0.03], green: [0.14, 0.80, 0.06],
+  orange: [0.42, 0.55, 0.03], blue: [0.05, 0.35, 0.60],
+  // 리코 필터 효과 1~4: 카메라에 색 이름이 없음. 1(청록 쪽)과 4(파랑과 초록을 빼는 디지털 혼합)는 사용자가 잰 채널 비율, 2와 3은 노랑과 빨강 필터로 추측
+  f1: [0.10, 0.70, 0.20], f2: [0.27, 0.69, 0.04], f3: [0.62, 0.35, 0.03], f4: [1.20, -0.10, -0.10] };
+
+// 룩 값으로 색 변환 함수를 만듦: sRGB(0~1) 입력, sRGB(0~1) 출력
+// 레시피에서 온 값(wbM, key, hlCon, shLift, hueRot, tone)이 없으면 예전과 똑같이 계산함
+function makeLookFn(p) {
+  const s = 0.45 * clamp(p.contrast, -1, 1), cr = 0.3 * clamp(p.cross, -1, 1);
+  const W = MONO_W[p.filter] || MONO_W.none;
+  const sh = [Math.cos(p.shHue * D2R), Math.sin(p.shHue * D2R)];
+  const hi = [Math.cos(p.hiHue * D2R), Math.sin(p.hiHue * D2R)];
+  const warm = [Math.cos(70 * D2R), Math.sin(70 * D2R)]; // Oklab에서 주황과 노랑 사이 방향
+  const fade = 0.1 * clamp(p.fade, 0, 1);
+  const M = Array.isArray(p.wbM) && p.wbM.length === 3 ? p.wbM : null;   // 화이트 밸런스 행렬(선형 sRGB)
+  const ka = 0.5 * clamp(p.key || 0, -1, 1);          // 하이/로우 키: 검정과 흰색은 두고 중간 밝기만 올리거나 내림
+  const ha = 0.75 * clamp(p.hlCon || 0, -1, 1);       // 밝은 부분 대비
+  const sl = 0.75 * clamp(p.shLift || 0, -1, 1);      // 어두운 부분: +는 들어 올리고 -는 가라앉힘(리코 대비(섀도)와 같은 방향)
+  const hr = clamp(p.hueRot || 0, -30, 30) * D2R;     // 모든 색상 돌리기
+  const tn = clamp(p.tone || 0, -1, 1), th = (tn >= 0 ? (p.toneWarm ?? 75) : (p.toneCool ?? 245)) * D2R;
+  const tv = [Math.cos(th) * Math.abs(tn), Math.sin(th) * Math.abs(tn)];
+  const hs = Array.isArray(p.hs) && p.hs.length ? p.hs : null, hh = Array.isArray(p.hh) && p.hh.length ? p.hh : null;
+  return (r, g, b) => {
+    if (M) {   // 카메라가 색을 계산하기 전에 화이트 밸런스부터 맞추는 순서를 따름
+      const lr = toLin(r), lg = toLin(g), lb = toLin(b);
+      r = toSrgb(M[0][0] * lr + M[0][1] * lg + M[0][2] * lb);
+      g = toSrgb(M[1][0] * lr + M[1][1] * lg + M[1][2] * lb);
+      b = toSrgb(M[2][0] * lr + M[2][1] * lg + M[2][2] * lb);
+    }
+    if (cr) { r = sCurve(r, cr); b = sCurve(b, -cr); } // 채널마다 대비를 다르게 해서 그림자와 밝은 부분의 색이 갈라지게 함
+    let lr = toLin(r), lg = toLin(g), lb = toLin(b);
+    if (p.mono) { const y = Math.max(0, lr * W[0] + lg * W[1] + lb * W[2]); lr = lg = lb = Math.min(1, y); }
+    let [L, A, B] = linToOklab(lr, lg, lb);
+    L = clamp(L, 0, 1);
+    if (ka) L += ka * L * (1 - L);                       // 0과 1은 그대로, 단조 증가(|ka| ≤ 1)
+    L = sCurve(L, s);
+    if (ha) L += ha * L * L * (1 - L);                   // L=2/3 부근이 가장 많이 바뀜, 흰색은 그대로
+    if (sl) L += sl * L * (1 - L) * (1 - L);             // L=1/3 부근이 가장 많이 바뀜, 검정은 그대로
+    L = clamp(L, 0, 1);
+    let C = Math.hypot(A, B), h = Math.atan2(B, A);
+    if (!p.mono) {
+      C *= 1 + clamp(p.sat, -1, 1.5);
+      // 색상 범위별 채도(hs)와 색상 옮기기(hh): [중심 색상각, 폭, 양]. 기본 이미지의 성격을 흉내 낼 때 씀
+      if (hs) for (const [c, w, gn] of hs) { const d = ((h / D2R - c + 540) % 360) - 180; C *= Math.max(0, 1 + gn * Math.exp(-((d / w) ** 2))); }
+      if (hh) { let dh = 0; for (const [c, w, sd] of hh) { const d = ((h / D2R - c + 540) % 360) - 180; dh += sd * Math.exp(-((d / w) ** 2)); } h += dh * D2R; }
+      h += hr;
+      if (p.green) { const dist = ((h / D2R - 142 + 540) % 360) - 180; h += p.green * 28 * D2R * Math.exp(-((dist / 42) ** 2)); }
+    }
+    A = C * Math.cos(h); B = C * Math.sin(h);
+    const mid = 0.3 + 2.8 * L * (1 - L);
+    A += warm[0] * p.warmth * 0.03 * mid; B += warm[1] * p.warmth * 0.03 * mid;
+    const ws = (1 - L) * (1 - L) * p.shAmt * 0.07, wh = L * L * p.hiAmt * 0.07;
+    A += sh[0] * ws + hi[0] * wh; B += sh[1] * ws + hi[1] * wh;
+    if (tn) { const w = 0.07 * 4 * L * (1 - L); A += tv[0] * w; B += tv[1] * w; }   // 토닝: 중간 밝기에 가장 진하게
+    const o = oklabToLin(L, A, B);
+    return [fade + toSrgb(o[0]) * (1 - 1.5 * fade), fade + toSrgb(o[1]) * (1 - 1.5 * fade), fade + toSrgb(o[2]) * (1 - 1.5 * fade)];
+  };
+}
+function buildParamLut(p, N = 33) {
+  const fn = makeLookFn(p), data = new Float32Array(N * N * N * 3);
+  let k = 0;
+  for (let bi = 0; bi < N; bi++) for (let gi = 0; gi < N; gi++) for (let ri = 0; ri < N; ri++) {
+    const o = fn(ri / (N - 1), gi / (N - 1), bi / (N - 1));
+    data[k++] = o[0]; data[k++] = o[1]; data[k++] = o[2];
+  }
+  // 토닝한 흑백은 색이 있으므로 그래프에는 세 채널을 그림. 입자는 흑백 필름처럼 한 가지 색(monoGrain)
+  let mono = !!p.mono;
+  for (let i = 0; mono && i < N; i++) { const j = (i + i * N + i * N * N) * 3; if (Math.abs(data[j] - data[j + 1]) > 1e-4 || Math.abs(data[j + 1] - data[j + 2]) > 1e-4) mono = false; }
+  return { N, data, isFloat: true, mono, monoGrain: !!p.mono, dmin: [0, 0, 0], dmax: [1, 1, 1] };
+}
+
+/* ================= 레시피 엔진 ================= */
+// 화이트 밸런스 설정을 이미 중립으로 맞춘 sRGB 사진에 흉내 내는 계산
+// 가정: 사진은 주광(기준 색온도 WB_REF K) 아래에서 찍혀 중립으로 맞춰져 있음
+// 카메라가 색온도 Ks로 맞추면 Ks 빛을 중립으로 만드는 폰 크리스 변환을 쓰므로,
+// 기준 빛 아래 장면에는 LMS 이득 LMS(기준 흰색) / LMS(Ks 흰색)이 곱해짐
+const WB_REF = 5200;
+// Kang et al.(2002) 플랑크 궤적 3차 근사, 1667~25000 K
+function cctToXy(T) {
+  T = Math.min(25000, Math.max(1667, T));
+  const t = 1e3 / T, t2 = t * t, t3 = t2 * t;
+  const x = T <= 4000 ? -0.2661239 * t3 - 0.2343589 * t2 + 0.8776956 * t + 0.179910
+                      : -3.0258469 * t3 + 2.1070379 * t2 + 0.2226347 * t + 0.240390;
+  const x2 = x * x, x3 = x2 * x;
+  const y = T <= 2222 ? -1.1063814 * x3 - 1.34811020 * x2 + 2.18555832 * x - 0.20219683
+          : T <= 4000 ? -0.9549476 * x3 - 1.37418593 * x2 + 2.09137015 * x - 0.16748867
+                      : 3.0817580 * x3 - 5.87338670 * x2 + 3.75112997 * x - 0.37001483;
+  return [x, y];
+}
+const xyToUv = ([x, y]) => { const d = -2 * x + 12 * y + 3; return [4 * x / d, 6 * y / d]; };
+const uvToXy = ([u, v]) => { const d = 2 * u - 8 * v + 4; return [3 * u / d, 2 * v / d]; };
+// 색온도(K)와 플랑크 궤적에서 벗어난 정도 duv(+는 초록 쪽)로 흰색의 xy를 구함
+function whiteXy(T, duv) {
+  const uv = xyToUv(cctToXy(T));
+  if (!duv) return uvToXy(uv);
+  const a = xyToUv(cctToXy(T * 0.99)), b = xyToUv(cctToXy(T * 1.01));
+  let tx = b[0] - a[0], ty = b[1] - a[1]; const n = Math.hypot(tx, ty); tx /= n; ty /= n;
+  let nx = -ty, ny = tx; if (ny < 0) { nx = -nx; ny = -ny; }   // v가 커지는 쪽(초록 쪽)을 향한 법선
+  return uvToXy([uv[0] + nx * duv, uv[1] + ny * duv]);
+}
+const mul3 = (A, B) => A.map((r, i) => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+const mv3 = (A, v) => A.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+const RGB2XYZ = [[0.4124564, 0.3575761, 0.1804375], [0.2126729, 0.7151522, 0.0721750], [0.0193339, 0.1191920, 0.9503041]];
+const XYZ2RGB = [[3.2404542, -1.5371385, -0.4985314], [-0.9692660, 1.8760108, 0.0415560], [0.0556434, -0.2040259, 1.0572252]];
+const BFD = [[0.8951, 0.2664, -0.1614], [-0.7502, 1.7135, 0.0367], [0.0389, -0.0685, 1.0296]];   // 브래드퍼드 색순응 행렬
+const BFD_INV = [[0.9869929, -0.1470543, 0.1599627], [0.4323053, 0.5183603, 0.0492912], [-0.0085287, 0.0400428, 0.9684867]];
+const xyToXYZ = ([x, y]) => [x / y, 1, (1 - x - y) / y];
+// 선형 sRGB에 곱할 3×3 행렬. setK: 카메라에 맞춘 색온도, duvSet: 그 흰색이 궤적에서 벗어난 정도
+function wbMatrix(setK, duvSet) {
+  const ref = mv3(BFD, xyToXYZ(whiteXy(WB_REF, 0))), set = mv3(BFD, xyToXYZ(whiteXy(setK, duvSet)));
+  const D = [[ref[0] / set[0], 0, 0], [0, ref[1] / set[1], 0], [0, 0, ref[2] / set[2]]];
+  let M = mul3(XYZ2RGB, mul3(BFD_INV, mul3(D, mul3(BFD, RGB2XYZ))));
+  const g = mv3(M, [1, 1, 1]), Y = 0.2126729 * g[0] + 0.7151522 * g[1] + 0.0721750 * g[2];
+  M = M.map(r => r.map(v => v / Y));   // 회색의 밝기는 그대로 둠
+  return M;
+}
+// 레시피 글 해석기: 영어와 한국어 표기를 모두 읽음
+// 카메라 화면의 값은 절대 위치라서, 글에 없는 항목은 그 기본 이미지의 기본값(defaultsFor)으로 채움
+const RECIPE_DEFAULT = { base: 'standard', cross: 1, sat: 0, hue: 0, key: 0, con: 0, conH: 0, conS: 0, shading: 0, clarity: 0, toning: 0, toneColor: '',
+  filter: 'none', grain: 0, grainSize: 2, hdr: 2, wb: 'auto', kelvin: 5200, wbA: 0, wbG: 0, ev: 0, useEv: true };
+const RANGE = { sat: 4, hue: 4, key: 4, con: 4, conH: 4, conS: 4, shading: 4, clarity: 4, toning: 4, wbA: 14, wbG: 14 };
+// 라벨: 긴 것부터 맞추도록 순서를 지킴. 값이 없는 무시용 라벨도 넣어서 다른 칸에 섞이지 않게 함
+const LABELS = [
+  ['wbShift', String.raw`(?:wb|white\s*balance|화이트\s*밸런스|화밸)\s*(?:shift|fine[\s-]*tun(?:e|ing)|fine[\s-]*adj(?:ust(?:ment)?)?|comp(?:ensation)?|adj(?:ust(?:ment)?)?|correction|보정|미세\s*조정|시프트|쉬프트)|fine[\s-]*tun(?:e|ing)|fine[\s-]*adj(?:ust(?:ment)?)?|wb\s*\+|미세\s*조정`],
+  ['kelvin', String.raw`colou?r\s*temp(?:erature)?|색\s*온도|켈빈|\bct\b`],
+  ['wb', String.raw`white\s*balance|\ba?wb\b|화이트\s*밸런스|화밸`],
+  ['ev', String.raw`exp(?:osure)?\.?\s*comp(?:ensation)?|exposure|\bev\b|노출\s*보정|노출`],
+  ['ignore2', String.raw`highlights?\s*(?:dr|correction|comp(?:ensation)?)|shadows?\s*(?:dr|correction|comp(?:ensation)?)`],
+  ['conH', String.raw`contrast\s*\(?\s*(?:highlights?|hl|hi)\s*\)?|highlights?\s*contrast|hl\s*contrast|(?:대비|콘트라스트)\s*\(?\s*(?:하이라이트|밝은\s*부분)\s*\)?|(?:하이라이트|밝은\s*부분)\s*(?:대비|콘트라스트)|\bCH(?=\s*[:·])`],
+  ['conS', String.raw`contrast\s*\(?\s*(?:shadows?|sh)\s*\)?|shadows?\s*contrast|(?:대비|콘트라스트)\s*\(?\s*(?:섀도우?|쉐도우?|셰도우?|새도우?|그림자|어두운\s*부분)\s*\)?|(?:섀도우?|쉐도우?|셰도우?|새도우?|그림자|어두운\s*부분)\s*(?:대비|콘트라스트)|\bCS(?=\s*[:·])`],
+  ['hlBare', String.raw`\bhighlights?\b`],
+  ['shBare', String.raw`\bshadows?\b`],
+  ['key', String.raw`high\s*\/?\s*low\s*key(?:\s*adj(?:ust(?:ment)?)?)?|hi\s*\/?\s*lo\s*key|key\s*adj(?:ust(?:ment)?)?|하이\s*\/?\s*로우\s*키(?:\s*조정)?|키\s*조정|\bkey\b|(?<![가-힣])키(?![가-힣])|\bHL(?=\s*[:·])`],
+  ['hdr', String.raw`hdr\s*(?:tone\s*)?(?:level|effect|strength)|hdr\s*(?:톤\s*)?(?:레벨|효과|강도)`],
+  ['con', String.raw`contrast|대비|콘트라스트|\bC(?=\s*[:·])`],
+  ['sat', String.raw`saturation|\bsat\b|채도|\bST(?=\s*[:·])`],
+  ['crossTone', String.raw`colou?r\s*tone|컬러\s*톤`],
+  ['hue', String.raw`\bhue\b|색상|색조|\bHU(?=\s*[:·])`],
+  ['sharp', String.raw`sharpness|\bsharp\b|샤프니스|샤프|선명도|\bSP(?=\s*[:·])`],
+  ['shading', String.raw`shading|vignett(?:e|ing)|셰이딩|쉐이딩|세이딩|비네팅|음영|주변부\s*(?:광량|밝기)|\bSD(?=\s*[:·])`],
+  ['clarity', String.raw`clarity|클래리티|명료도|부분\s*대비|\bCL(?=\s*[:·])`],
+  ['toning', String.raw`toning|토닝|조색`],
+  ['filter', String.raw`filter\s*effect|필터\s*효과|\bfilter\b|필터`],
+  ['grainSI', String.raw`(?:grain\s*)?size\s*\/\s*intensity`],
+  ['grainSize', String.raw`grain\s*size|(?:그레인|입자)\s*(?:크기|사이즈)|\bsize\b|크기|사이즈`],
+  ['grainInt', String.raw`(?:grain\s*)?(?:intensity|strength)|(?:그레인|입자)\s*(?:강도|세기)`],
+  ['grain', String.raw`grain(?:\s*(?:effect|amount))?|그레인(?:\s*효과)?|입자(?:\s*효과)?`],
+  ['base', String.raw`image\s*control|image\s*setting|film\s*sim(?:ulation)?|base\s*(?:image|mode)?|\bmode\b|\beffect\b|(?:이미지|화상)\s*(?:컨트롤|콘트롤|설정|스타일)|기본\s*이미지|베이스|모드`],
+  ['ignore', String.raw`\biso\b|dynamic\s*range(?:\s*comp(?:ensation)?)?|d-?range|peripheral\s*illum\w*\.?(?:\s*corr\w*\.?)?|(?:high[\s-]*iso\s*)?noise\s*reduction|high[\s-]*iso\s*nr|\bnr\b|vividness|aperture|shutter|focal|\blens\b|metering|하이라이트\s*보정|섀도우?\s*보정|주변\s*광량\s*보정|노이즈|감도|조리개|셔터`]
+];
+const LABEL_RE = new RegExp(LABELS.map(([k, s]) => `(?<${k}>${s})`).join('|'), 'giu');
+const BASES_RE = [
+  ['cineY', /cine|시네마/i, /yellow|옐로|노랑|노란|cine(?:ma)?[\s(]*y\b/i],
+  ['cineG', /cine|시네마/i, /green|그린|초록|cine(?:ma)?[\s(]*g\b/i],
+  ['posi', /\bposi(?:tive)?\b|포지티브|포지/i], ['nega', /\bnega(?:tive)?\b|\bneg\b|네거티브|네가|네거/i], ['bleach', /bleach|블리치/i],
+  ['retro', /retro|레트로/i], ['cross', /cross|크로스/i], ['hdr', /\bhdr\b/i],
+  ['hicon', /HICONBW|hi[\s-]*con\b|고대비/i],
+  ['softmono', /soft\s*mono|소프트\s*모노/i], ['hardmono', /hard\s*mono|하드\s*모노/i],
+  ['mono', /mono(?:tone|chrome)?|모노톤|모노크롬|흑백/i], ['vivid', /vivid|비비드|선명/i], ['standard', /standard|표준|스탠다드|스탠더드/i]
+];
+const WB_RE = [
+  ['tungsten', /tungsten|incandescent|텅스텐|백열/i],
+  ['fl-d', /fl\w*[\s:(-]*d\b|fl\w*[\s:(-]*daylight|daylight\s*(?:colou?r\s*)?fl|주광색|형광\S*\s*\(?\s*d\b/i],
+  ['fl-n', /fl\w*[\s:(-]*n\b|fl\w*[\s:(-]*(?:neutral|day(?:light)?\s*white)|neutral\s*white|daylight\s*white|주백색|형광\S*\s*\(?\s*n\b/i],
+  ['fl-w', /fl\w*[\s:(-]*w\b|fl\w*[\s:(-]*(?:cool\s*)?white|cool\s*white|(?<!주)백색\s*형광|형광\S*\s*\(?\s*w\b/i],
+  ['fl-l', /fl\w*[\s:(-]*l\b|fl\w*[\s:(-]*warm|warm\s*white|전구색|형광\S*\s*\(?\s*l\b/i], ['fl-w', /fluorescent|형광/i],
+  ['cte', /\bcte\b/i], ['shade', /shade|그늘/i], ['cloudy', /cloud|overcast|흐림|구름/i],
+  ['daylight', /daylight|sunny|\bsun\b|주광(?!색)|태양광|맑음|햇빛/i], ['auto', /auto|awb|자동|오토|multi|멀티|manual|수동/i]
+];
+// 필터 효과는 카메라에 번호(1~4)로만 나옴. 색 이름으로 적힌 글은 그 색의 실제 필터처럼 계산함
+const FILTER_RE = [['none', /none|off|없음|끔|안\s*함|^\s*[-–]\s*$|^\s*0\b/i], ['f1', /^\s*1\b/], ['f2', /^\s*2\b/], ['f3', /^\s*3\b/], ['f4', /^\s*4\b/],
+  ['orange', /orange|주황|오렌지/i], ['yellow', /yellow|노랑|옐로/i], ['red', /red|빨강|레드/i], ['green', /green|초록|그린/i], ['blue', /blue|파랑|블루/i]];
+const GRAIN_RE = [[0, /off|none|없음|끔|^\s*[-–]\s*$|^\s*0\b/i], [2, /^\s*on\s*$|켬/i], [3, /strong|high|heavy|강|^\s*3\b/i], [2, /med(?:ium)?|mid|중|^\s*2\b/i], [1, /weak|low|light|약|^\s*1\b/i]];
+const SIZE_RE = [[3, /large|big|크게|큼|큰|대|^\s*3\b|^\s*l\s*$/i], [1, /small|작게|작음|작은|소|^\s*1\b|^\s*s\s*$/i], [2, /med(?:ium)?|mid|보통|중|^\s*2\b|^\s*m\s*$/i]];
+const TONE_NAMES = [['bw', /b\s*[&/]?\s*w\b|black\s*(?:&|and)\s*white|흑백/i], ['sepia', /sepia|세피아|갈색/i], ['purple', /purple|violet|보라|퍼플/i], ['red', /red|빨강|레드/i], ['green', /green|초록|그린/i], ['blue', /blue|cyan|파랑|블루|청색/i]];
+const CROSS_RE = [[2, /magenta|자홍|마젠타/i], [3, /yellow|노랑|옐로/i], [1, /blue|cyan|파랑|블루|청록/i]];
+const NUM = /([+\-−–]?)\s*(\d+(?:\.\d+)?)/;
+function firstNum(s) { const m = NUM.exec(s); if (!m) return null; return (m[1] && m[1] !== '+' ? -1 : 1) * parseFloat(m[2]); }
+// "+1/3", "+1 1/3", "+0.3 ~ +0.7" 같은 노출 표기. 범위면 가운데 값
+function evValue(s) {
+  const one = t => {
+    const m = /([+\-−–]?)\s*(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)|([+\-−–]?)\s*(\d+(?:\.\d+)?)/.exec(t); if (!m) return null;
+    if (m[3]) { const sg = m[1] && m[1] !== '+' ? -1 : 1; return sg * ((m[2] ? +m[2] : 0) + +m[3] / +m[4]); }
+    return (m[5] && m[5] !== '+' ? -1 : 1) * parseFloat(m[6]);
+  };
+  s = s.replace(/\bbetween\b/i, '').replace(/\band\b/i, '~').replace(/(\d)\s*[–-]\s*(?=[+\-−–]?\s*\d)/, '$1~');
+  const parts = s.split(/\s*(?:~|\bto\b|부터|에서|〜)\s*/i).map(one).filter(v => v != null);
+  if (!parts.length) return null;
+  return parts.length > 1 ? (parts[0] + parts[1]) / 2 : parts[0];
+}
+// WB 보정 값: A2 G1, A:2, B-3, +3 A, M2, 앰버 2 그린 1 ...
+function wbShift(s) {
+  let a = null, g = null;
+  let t = s.replace(/앰버|amber/gi, 'A').replace(/블루|blue/gi, 'B').replace(/그린|green/gi, 'G').replace(/마젠타|magenta/gi, 'M');
+  // 'A-B: +2', 'G-M: -1'처럼 축 이름으로 적은 표기: +는 A와 G 쪽, -는 B와 M 쪽
+  t = t.replace(/(?<![a-z])A\s*[-–/]\s*B\s*[:=]?\s*([+\-−–]?)\s*(\d+)/gi, (m, sg, n) => ' ' + (sg && sg !== '+' ? 'B' : 'A') + n + ' ')
+       .replace(/(?<![a-z])G\s*[-–/]\s*M\s*[:=]?\s*([+\-−–]?)\s*(\d+)/gi, (m, sg, n) => ' ' + (sg && sg !== '+' ? 'M' : 'G') + n + ' ');
+  const re = /(?<![a-z])([ABGM])\s*[:=]?\s*([+\-−–]?\s*\d+)|([+\-−–]?\s*\d+)\s*([ABGM])(?![a-z])/gi;
+  const by = {};   // 같은 글자는 마지막 값만, 같은 축은 A-B, G-M으로 합침('A:3 B:0'은 A3)
+  for (const m of t.matchAll(re)) by[(m[1] || m[4]).toUpperCase()] = parseInt((m[2] || m[3]).replace(/[−–]/, '-').replace(/\s+/g, ''), 10);
+  if ('A' in by || 'B' in by) a = (by.A || 0) - (by.B || 0);
+  if ('G' in by || 'M' in by) g = (by.G || 0) - (by.M || 0);
+  return { a, g };
+}
+// 화이트 밸런스 프리셋 고르기. 형광등은 (D)/(N)/(W)/(L) 글자를 먼저 보고, 없으면 리코 메뉴의 색 이름으로 고름
+function wbPick(s) {
+  if (/tungsten|incandescent|텅스텐|백열/i.test(s)) return 'tungsten';
+  if (/\bfl(?:uorescent)?\b|\bfl\.|형광/i.test(s)) {
+    const m = /\(\s*([DNWL])\s*\)|(?:\bfl(?:uorescent)?\.?|형광등?)(?:\s+light)?[\s:(-]*([DNWL])\b/i.exec(s);
+    if (m) return 'fl-' + (m[1] || m[2]).toLowerCase();
+    if (/day(?:light)?\s*white|neutral\s*white|주백색/i.test(s)) return 'fl-n';
+    if (/daylight\s*colou?r|주광색/i.test(s)) return 'fl-d';
+    if (/warm\s*white|전구색/i.test(s)) return 'fl-l';
+    if (/cool\s*white|(?<!주)백색/i.test(s)) return 'fl-w';
+    if (/daylight/i.test(s)) return 'fl-d';
+    return 'fl-w';
+  }
+  return pickRe(WB_RE.filter(([id]) => !/^fl-|^tungsten$/.test(id)), s);
+}
+function pickRe(list, s) { for (const [id, ...res] of list) if (res.every(r => r.test(s))) return id; return null; }
+// 웹 페이지나 앱에서 복사한 글의 줄 구조를 '항목: 값' 모양으로 다시 세움
+//  - 표의 세로 막대나 탭으로 나뉜 '항목 | 값'은 한 줄로 합침
+//  - 항목만 있는 줄 다음에 값만 있는 줄이 오면(카드 모양) 둘을 이어 붙임
+//  - 글머리표, 번호, 이모지, 굵게 표시(**)는 지움
+const LABEL_SRC = LABELS.map(([k, s]) => s).join('|');
+const LABEL_ANY = new RegExp(LABEL_SRC, 'iu');
+const BARE_LABEL = new RegExp('^\\s*(?:' + LABEL_SRC + ')\\s*[.:：=]?\\s*$', 'iu');
+const RANGE_HINT = /\(\s*[+\-−–±]?\s*\d+\s*(?:~|to|〜|…|–|—|-)\s*[+\-−–]?\s*\d+\s*\)/i;   // 'Saturation (−4 to +4)'처럼 항목 옆에 적힌 조절 범위
+const SHIFT_WORD = String.raw`(?:A[ \t]*[-–/][ \t]*B|G[ \t]*[-–/][ \t]*M|[ABGM]|amber|blue|green|magenta|앰버|블루|그린|마젠타)`;
+const SHIFT_ONLY = new RegExp(String.raw`^[\s,;/()]*(?:(?:${SHIFT_WORD}\s*[:=]?\s*[+\-−–]?\s*\d+|[+\-−–]?\s*\d+\s*${SHIFT_WORD})(?![a-z])[\s,;/()]*)+$`, 'i');
+// 값처럼 보이는 줄: 숫자로 시작하거나, 앱이 아는 낱말(기본 이미지, 화이트 밸런스, 세기, 색 이름)로 이루어짐
+function looksLikeValue(l) {
+  if (/^[+\-−–±]?\s*\d/.test(l) || /\d{4,5}\s*k\b/i.test(l) || SHIFT_ONLY.test(l)) return true;
+  if (/^\s*(?:n\/?a|[-–—]|off|none|on|auto|awb|없음|끔|켬|자동|오토|weak|med(?:ium)?|strong|small|large|약|중|강|작게|보통|크게|작음|큼)\s*$/i.test(l)) return true;
+  return !!(pickRe(BASES_RE, l) || pickRe(WB_RE, l) || pickRe(TONE_NAMES, l) || pickRe(CROSS_RE, l));
+}
+function restructure(t) {
+  const clean = l => l.replace(/\*\*|__|`/g, '').replace(RANGE_HINT, '').replace(/^[\s\p{So}\p{Sk}\u2600-\u27BF\uFE0F]+/u, '').replace(/^(?:[-–—*•·▪◦‣>]|\d+[.)])\s+/, '').trim();
+  const lines = [];
+  for (const raw of t.split('\n')) {
+    const line = clean(raw);
+    if (/[|\t]/.test(line)) {
+      const cells = line.split(/\s*[|\t]\s*/).map(clean).filter(Boolean);
+      if (cells.length === 2 && BARE_LABEL.test(cells[0]) && !LABEL_ANY.test(cells[1])) lines.push(cells[0].replace(/[:：=\s]+$/, '') + ': ' + cells[1]);
+      else lines.push(...cells);
+    } else lines.push(line);
+  }
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l) continue;
+    if (BARE_LABEL.test(l)) {   // 항목만 있는 줄: 다음 줄(설명 한 줄은 건너뜀)이 값이면 합침
+      const next = [];
+      for (let j = i + 1; j < lines.length && next.length < 2; j++) if (lines[j]) next.push(j);
+      let pick = next.find(j => looksLikeValue(lines[j]) && !LABEL_ANY.test(lines[j]));
+      if (pick == null && next.length && !LABEL_ANY.test(lines[next[0]]) && !/\d/.test(lines[next[0]]) && lines[next[0]].length <= 40) pick = next[0];
+      if (pick != null && !(SHIFT_ONLY.test(lines[pick]) && !/wb|white|화이트|화밸|미세|shift|comp|fine/i.test(l))) { out.push(l.replace(/[.:：=\s]+$/, '') + ': ' + lines[pick]); i = pick; continue; }
+    }
+    out.push(SHIFT_ONLY.test(l) ? 'WB Shift ' + l : l);
+  }
+  return out.join('\n');
+}
+function clampInt(v, r) { return Math.max(-r, Math.min(r, Math.round(v))); }
+function parseRecipe(text, defaultsFor) {
+  // 기본 이미지 이름 속 '대비' 같은 낱말을 라벨로 잘못 읽지 않도록 먼저 바꿔 둠
+  const src = restructure(String(text || '').normalize('NFKC').replace(/\r/g, '').replace(/[‐‒]/g, '-').replace(/⁄/g, '/').replace(/(?<=[A-Za-z])_(?=[A-Za-z])/g, ' ').replace(/(\d),(\d{3})(?!\d)/g, '$1$2')
+    .replace(/hi(?:gh)?[\s-]*contrast\s*(?:b\s*[&/]?\s*w|black\s*(?:&|and)\s*white|mono(?:chrome)?)|고대비\s*흑백|하이\s*콘트라스트\s*흑백/gi, 'HICONBW'))
+    .replace(/(?<=(?:\bexp|노출)[^\n]*\d)[ \t]*(?:ev|stops?|스톱)\b(?![ \t]*[:=]?[ \t]*[+\-−–±]?\d)/gi, '')   // '노출: -2/3 EV'의 EV는 단위
+    .replace(/^[ \t]*(?=(?:A[ \t]*[-–/][ \t]*B|G[ \t]*[-–/][ \t]*M|[ABGM])[ \t]*[:=][ \t]*[+\-−–]?\d)/gim, 'WB Shift ');   // 따로 줄에 적은 'A-B: +2', 'G: 1'
+  const marks = [];
+  for (const m of src.matchAll(LABEL_RE)) { const k = Object.keys(m.groups).find(n => m.groups[n] !== undefined); marks.push({ k, start: m.index, end: m.index + m[0].length, label: m[0] }); }
+  const P = {}, found = [], skipped = [], unread = [];
+  const take = (k, v) => { P[k] = v; found.push(k); };
+  marks.forEach((mk, i) => {
+    const nFound = found.length, nSkip = skipped.length, v0 = src.slice(mk.end, i + 1 < marks.length ? marks[i + 1].start : src.length).replace(/^[ \t]*(?:[:=：>→·∙]|—(?=[ \t]))?[ \t]*/, '').split(/\n/)[0].replace(/[,;/\s]+$/, '').trim();
+    readMark(mk, i);
+    // 라벨은 알아봤지만 값을 읽지 못한 경우(N/A, 끔처럼 일부러 비운 값은 빼고)
+    if (found.length === nFound && skipped.length === nSkip && !/^\s*(?:n\/?a|[-–—]|off|none|없음|끔|해당\s*없음|)\s*$/i.test(v0)) unread.push((mk.label.trim() + (v0 ? ': ' + v0 : '')).slice(0, 40));
+  });
+  function readMark(mk, i) {
+    let v = src.slice(mk.end, i + 1 < marks.length ? marks[i + 1].start : src.length);
+    if (/^[ \t]*[,;/]/.test(v)) v = '';   // '+2 Sat, 0 Hue'처럼 구분 기호 뒤 숫자는 다음 항목 값
+    v = v.replace(/^[ \t]*(?:[:=：>→·∙]|—(?=[ \t]))?[ \t]*/, '').split(/\n/)[0].replace(/[,;/\s]+$/, '').trim();
+    // '+3 Sat'처럼 값을 라벨 앞에 쓴 표기: 라벨 뒤에 값이 없으면 같은 줄의 라벨 앞 숫자를 씀
+    const prevEnd = i > 0 ? marks[i - 1].end : 0, line0 = src.lastIndexOf('\n', mk.start - 1) + 1;
+    const before = src.slice(Math.max(prevEnd, line0), mk.start).replace(/[,;/·∙]\s*$/, '');
+    const bnum = /([+\-−–±]?\s*\d+(?:\s+\d+\s*\/\s*\d+|\s*\/\s*\d+|\.\d+)?)\s*$/.exec(before);
+    const between = i > 0 ? src.slice(marks[i - 1].end, mk.start) : '';
+    const prevTook = i > 0 && marks[i - 1].end > line0 && !/^[ \t]*[,;/]/.test(between) && firstNum(between) != null && marks[i - 1].k !== 'base';
+    if (bnum && !prevTook && firstNum(v) == null && !/^(?:wb|base|ignore|ignore2)$/.test(mk.k)) v = bnum[1] + (v ? ' ' + v : '');
+    const k = mk.k;
+    if (k === 'ignore' || k === 'ignore2' || k === 'sharp') { skipped.push(mk.label.trim()); return; }
+    if (k === 'hlBare' || k === 'shBare') {   // 맨 'Highlight'는 대비 칸일 수도, 계조 보정일 수도 있음: 값이 ±4 정수일 때만 대비로 읽음
+      const n = firstNum(v); if (n != null && /^\s*[+\-−–±]?\s*\d\s*$/.test(v) && Math.abs(n) <= 4) take(k === 'hlBare' ? 'conH' : 'conS', clampInt(n, 4)); else skipped.push(mk.label.trim());
+      return;
+    }
+    if (k === 'grainSI') { const ns = v.match(/\d/g); if (ns && ns.length >= 2) { take('grainSize', clampInt(+ns[0], 3) || 2); take('grain', clampInt(+ns[1], 3)); } return; }
+    if (k === 'grainInt') { const g = pickRe(GRAIN_RE, v); if (g != null) take('grain', g); return; }
+    if (k === 'base') {
+      const b = pickRe(BASES_RE, v); if (!b) return; take('base', b);
+      if (b === 'cross') { const c = pickRe(CROSS_RE, v); if (c) P.cross = c; }
+      return;
+    }
+    if (k === 'crossTone' || (k === 'hue' && firstNum(v) == null)) { const c = pickRe(CROSS_RE, v); if (c) take('cross', c); return; }
+    if (k === 'wb') {
+      const pre = src.slice(Math.max(i > 0 ? marks[i - 1].end : 0, src.lastIndexOf('\n', mk.start - 1) + 1), mk.start);
+      const w = wbPick(v) || (/^\s*(?:auto|awb|daylight|shade|cloudy|tungsten|cte)\b/i.test(pre.trim().split(/\s+/).pop() || '') ? wbPick(pre.trim().split(/\s+/).pop()) : null);
+      if (w) take('wb', w); else if (/awb/i.test(mk.label)) take('wb', 'auto');
+      const kk = /(\d{4,5})\s*k\b|\bk\s*[,:(]?\s*(\d{4,5})/i.exec(v); if (kk) { take('wb', 'kelvin'); P.kelvin = Math.max(2500, Math.min(10000, +(kk[1] || kk[2]))); }
+      const sh = wbShift(v.replace(/\d{4,5}\s*k\b|\bk\s*[,:(]?\s*\d{4,5}\)?/i, ''));
+      if (sh.a != null) P.wbA = clampInt(sh.a, 14); if (sh.g != null) P.wbG = clampInt(sh.g, 14); if (sh.a != null || sh.g != null) found.push('wbShift');
+      return;
+    }
+    if (k === 'wbShift') { const sh = wbShift(v); if (sh.a != null) P.wbA = clampInt(sh.a, 14); if (sh.g != null) P.wbG = clampInt(sh.g, 14); if (sh.a != null || sh.g != null) found.push(k); return; }
+    if (k === 'kelvin') {
+      const n = /(\d{4,5})/.exec(v); if (n) { take('wb', 'kelvin'); P.kelvin = Math.max(2500, Math.min(10000, +n[1])); }
+      const sh = wbShift(v.replace(/\d{4,5}\s*k?/i, '')); if (sh.a != null) P.wbA = clampInt(sh.a, 14); if (sh.g != null) P.wbG = clampInt(sh.g, 14); if (sh.a != null || sh.g != null) found.push('wbShift');
+      return;
+    }
+    if (k === 'ev') { const e = evValue(v); if (e != null) take('ev', Math.max(-2, Math.min(2, Math.round(e * 100) / 100))); return; }
+    if (k === 'filter') { const f = pickRe(FILTER_RE, v); if (f) take('filter', f); return; }
+    if (k === 'grain') {
+      const g = pickRe(GRAIN_RE, v.split(/[(,/]/)[0]); if (g != null) take('grain', g);
+      const rest = v.includes('(') || v.includes(',') || v.includes('/') ? v.replace(/^[^(,/]*[(,/]/, '') : '';
+      if (rest && g) { const z = pickRe(SIZE_RE, rest.replace(/size|크기|사이즈|[()]/gi, '')); if (z != null) take('grainSize', z); }
+      return;
+    }
+    if (k === 'grainSize') { const z = pickRe(SIZE_RE, v); if (z != null) take('grainSize', z); return; }
+    if (k === 'toning') {
+      const t = pickRe(TONE_NAMES, v), n = firstNum(v);
+      if (t) { take('toneColor', t); P.toning = t === 'bw' ? 0 : n != null ? clampInt(Math.abs(n), 4) : 3; found.push('toning'); return; }
+      if (/^\s*(?:weak|약)\s*$/i.test(v)) { take('toning', 1); return; }
+      if (/^\s*(?:strong|강)\s*$/i.test(v)) { take('toning', 3); return; }
+    }
+    if (k === 'hdr') { const n = firstNum(v); if (n != null) take('hdr', Math.max(0, Math.min(4, Math.round(n)))); return; }
+    if (/^\s*(?:n\/?a|[-–—]|off|없음|해당\s*없음)\s*$/i.test(v)) return;
+    const n = firstNum(v); if (n == null) return;
+    take(k, clampInt(n, RANGE[k]));
+  }
+  // 라벨 없이 'Positive Film, Saturation +2'처럼 쓴 경우: 첫 라벨 앞 글에서 기본 이미지를 찾음
+  if (!('base' in P)) {
+    const pre = src.slice(0, marks.length ? marks[0].start : src.length);
+    const b = pickRe(BASES_RE, pre); if (b) { P.base = b; found.unshift('base'); if (b === 'cross') { const c = pickRe(CROSS_RE, pre); if (c) P.cross = c; } }
+  }
+  // 라벨이 하나도 없는 줄(제목이나 설명일 수 있음). 첫 줄에서 기본 이미지를 찾았으면 그 줄은 읽은 것으로 봄
+  let pos = 0;
+  for (const line of src.split('\n')) {
+    const st = pos, en = pos + line.length; pos = en + 1;
+    if (!/[A-Za-z가-힣]/.test(line) || marks.some(m => m.start < en && m.end > st)) continue;
+    if (found[0] === 'base' && !marks.some(m => m.k === 'base') && st < (marks.length ? marks[0].start : Infinity) && pickRe(BASES_RE, line) === P.base) continue;
+    unread.push(line.trim().slice(0, 40));
+  }
+  const base = P.base || 'standard';
+  const R = { ...RECIPE_DEFAULT, ...(defaultsFor ? defaultsFor(base) : {}), ...P };
+  return { recipe: R, found: [...new Set(found)], skipped: [...new Set(skipped)], unread };
+}
+// 레시피 값 → 이 앱의 룩 값과 효과 값
+// p: 모든 칸이 0일 때의 느낌. def: 카메라에서 그 기본 이미지를 고르면 처음 놓이는 칸 위치(알려진 것만)
+// tone: 토닝이 물들이는 방식. mono는 +따뜻 -차갑게, hi는 밝은 부분 색을 더 진하게, split는 밝은 부분에 붉은빛을 더함
+const RC_BASES = {
+  standard: { name: '표준', desc: '색과 대비를 크게 바꾸지 않는 기본 결과예요. 리뷰에서는 빨강에서 노랑 사이 색이 조금 수수하다고 평가해요.', p: { contrast: .04, sat: .02, hs: [[60, 40, -.06]] } },
+  vivid: { name: '비비드', desc: '진한 색과 조금 높은 대비를 흉내 내요. 다른 회사의 선명 모드보다는 절제된 편이라는 평이 많아요.', p: { contrast: .3, sat: .5, hiHue: 88, hiAmt: .16 } },
+  posi: { name: '포지티브 필름풍', desc: '채도와 대비가 높은 슬라이드 필름 느낌을 흉내 내요. 빨강과 주황은 살리고 초록은 누르며, 검정이 깊어요. 카메라처럼 키 -1, 대비 +3, 대비(하이라이트) -1, 대비(섀도) -2에서 시작해요(사용자 보고 기준).',
+    p: { contrast: .12, sat: .4, shHue: 230, shAmt: .12, hs: [[35, 30, .35], [142, 36, -.3]], hh: [[142, 36, -10]] }, def: { key: -1, con: 3, conH: -1, conS: -2 } },
+  nega: { name: '네거티브 필름풍', desc: '네거티브로 인화한 듯 빛바랜 차분한 색을 흉내 내요. 빨강은 주황 쪽으로, 초록은 푸른 쪽으로 옮기고 파랑은 옅게 했어요. 카메라처럼 키 +1, 대비 +1, 대비(섀도) -1에서 시작해요(리코 GR 블로그 기준).',
+    p: { contrast: -.08, sat: -.18, fade: .2, warmth: .06, shHue: 210, shAmt: .1, hs: [[264, 40, -.25], [100, 30, -.15]], hh: [[29, 22, 14], [142, 40, 20]] }, def: { key: 1, con: 1, conS: -1 } },
+  bleach: { name: '블리치 바이패스풍', desc: '채도를 낮추고 대비를 높인 은빛 느낌을 흉내 내요. 검정과 흰색이 다른 이미지보다 빨리 뭉개져요.', p: { contrast: .38, sat: -.55, hlCon: .2, shHue: 220, shAmt: .06 }, tone: 'mono' },
+  retro: { name: '레트로풍', desc: '빛바랜 옛 사진 느낌과 부드럽게 어두워지는 가장자리를 흉내 내요. 리뷰마다 푸른 쪽, 따뜻한 쪽으로 의견이 갈려서 바탕은 거의 중립으로 두었어요. 토닝 +는 노란빛, -는 푸른빛을 더해요(추측).',
+    p: { contrast: -.2, sat: -.35, fade: .45, warmth: .06, hiHue: 80, hiAmt: .1 }, fx: { vignette: 12 }, tone: 'mono', toneWarm: 85 },
+  cineY: { name: '시네마(노랑)풍', desc: '옛 필름 영화처럼 무게감 있는 노란 색조를 흉내 내요. 바탕부터 노란빛이 꽤 강하고 노랑의 대비가 커요. 토닝 +는 밝은 부분의 노란빛을 더해요(사용자 관찰 기준).',
+    p: { contrast: .28, sat: -.22, warmth: .45, hiHue: 85, hiAmt: .8, shHue: 205, shAmt: .2, hs: [[100, 30, .3]] }, tone: 'hi' },
+  cineG: { name: '시네마(초록)풍', desc: '옛 필름 영화처럼 서늘한 색조를 흉내 내요. 초록빛이 그림자에 몰려 있고 밝은 부분은 부드럽게 눌러요. 토닝 +는 밝은 부분에 붉은빛을 더해 그림자의 초록과 갈라지게 해요(사용자 관찰 기준).',
+    p: { contrast: .2, sat: -.22, warmth: -.2, shHue: 165, shAmt: 1, green: .5, hlCon: -.3 }, tone: 'split' },
+  cross: { name: '크로스 프로세스풍', desc: '슬라이드 필름을 네거티브 약품으로 현상한 듯 색과 대비가 크게 바뀌는 느낌을 흉내 내요. 컬러 톤은 파랑(기본), 자홍, 노랑 세 가지이고, 각 톤의 실제 색은 이 앱이 정한 값이에요.',
+    variants: [
+      { contrast: .5, sat: .4, cross: 1, shHue: 215, shAmt: 1, hiHue: 65, hiAmt: .8 },
+      { contrast: .5, sat: .3, cross: .4, warmth: .2, shHue: 340, shAmt: 1, hiHue: 20, hiAmt: .6 },
+      { contrast: .5, sat: .28, warmth: .6, shHue: 150, shAmt: .4, hiHue: 95, hiAmt: 1 }
+    ] },
+  hdr: { name: 'HDR풍', desc: '전체 명암 폭은 줄이고 세밀한 명암 차이를 키워 그림 같은 느낌을 흉내 내요. HDR 톤 레벨이 클래리티의 세기를 정해요. 토닝 색에서 흑백을 고르면 흑백이 돼요.', p: { contrast: -.4, sat: .16, fade: .1 }, tone: 'mono' },
+  mono: { name: '모노톤', desc: '대비가 중간인 중립 흑백이에요.', p: { mono: true, contrast: .08 }, tone: 'mono' },
+  softmono: { name: '소프트 모노톤', desc: '대비가 낮고 어두운 부분이 살아 있는 부드러운 흑백이에요.', p: { mono: true, contrast: -.25, fade: .15 }, tone: 'mono' },
+  hardmono: { name: '하드 모노톤', desc: '검정이 깊고 흰색이 밝은 단단한 흑백이에요.', p: { mono: true, contrast: .5, hlCon: .15 }, tone: 'mono' },
+  hicon: { name: '고대비 흑백', desc: '초고감도 필름이나 증감 현상처럼 그림자가 뭉치고 밝은 부분이 빛나는, 입자가 굵은 흑백을 흉내 내요. 입자가 바탕에 들어 있어요.', p: { mono: true, contrast: .8 }, fx: { grain: 30, grainSize: 60 } }
+};
+// 화이트 밸런스 설정이 가정하는 색온도. 리코가 프리셋 값을 공개하지 않아 펜탁스와 니콘 설명서에 나오는 값을 씀(추측)
+const RC_WB_K = { daylight: 5200, shade: 8000, cloudy: 6000, tungsten: 2850, 'fl-d': 6500, 'fl-n': 5000, 'fl-w': 4200, 'fl-l': 3000 };
+// 형광등은 선 모양 스펙트럼 때문에 카메라 센서에 초록빛으로 찍히기 쉬워서, 형광등 설정은 자홍빛을 조금 더한다고 가정함(추측)
+const RC_FL_DUV = 0.004;
+// A-B 한 칸: 리코는 공개하지 않았고, 캐논과 니콘 설명서는 한 칸을 5미레드로 적음. 그 값을 씀(추측)
+const RC_STEP_MIRED = 5;
+const RC_STEP_DUV = 0.0018;   // G-M 한 칸: A-B 한 칸과 같은 색 거리(CIE 1960 uv)
+const RC_WB_NOTE = {
+  auto: '자동은 사진을 찍은 빛을 중립으로 맞춘 결과라서 색을 옮기지 않아요. A-B와 G-M 보정만 반영해요.',
+  daylight: '사진이 햇빛 아래에서 중립으로 찍혔다고 가정하고 계산해요. 주광은 그 빛과 같아서 색을 옮기지 않아요.',
+  shade: '그늘 설정은 푸른 그늘빛(약 8000K)을 가정해 붉은빛을 더하므로, 햇빛 아래 사진은 따뜻해져요.',
+  cloudy: '흐림 설정은 약 6000K 빛을 가정해 붉은빛을 조금 더하므로 햇빛 아래 사진이 살짝 따뜻해져요.',
+  tungsten: '텅스텐 설정은 붉은 백열등빛(약 2850K)을 가정해 파란빛을 크게 더하므로, 햇빛 아래 사진은 아주 파래져요.',
+  'fl-d': '주광색(약 6500K)은 햇빛보다 푸른 빛을 가정해서 사진이 흐림 설정보다 조금 더 따뜻해져요. 형광등의 초록빛을 지우려고 더하는 자홍빛도 살짝 섞여요.',
+  'fl-n': '주백색(약 5000K)은 햇빛과 거의 같아서 색온도 변화는 작아요. 형광등의 초록빛을 지우려고 더하는 자홍빛과 아주 약간의 푸른빛이 더해져 살짝 보랏빛으로 기울어요.',
+  'fl-w': '백색(약 4200K)은 햇빛보다 붉은 빛을 가정해서 사진이 푸르러져요. 형광등의 초록빛을 지우려고 더하는 자홍빛도 살짝 섞여요.',
+  'fl-l': '전구색(약 3000K)은 붉은 빛을 가정해서 사진이 많이 푸르러져요. 형광등의 초록빛을 지우려고 더하는 자홍빛도 살짝 섞여요.',
+  cte: 'CTE는 찍는 순간 장면의 주된 색을 더 강조하는 기능이라 이미 찍힌 사진에서는 따라 할 수 없어요. 자동과 같게 계산해요.',
+  kelvin: '카메라를 실제 빛보다 낮은 색온도로 맞추면 사진이 푸르러지고, 높게 맞추면 따뜻해져요. 사진이 약 5200K 햇빛 아래에서 중립으로 찍혔다고 가정해요.'
+};
+const RC_LABEL_KO = { base: '기본 이미지', cross: '컬러 톤', sat: '채도', hue: '색상', key: '하이/로우 키', con: '대비', conH: '대비(하이라이트)', conS: '대비(섀도)',
+  shading: '셰이딩', clarity: '클래리티', toning: '토닝', toneColor: '토닝 색', filter: '필터 효과', grain: '그레인 효과', grainSize: '그레인 크기', hdr: 'HDR 톤 레벨',
+  wb: '화이트 밸런스', wbShift: '화이트 밸런스 보정', ev: '노출 보정' };
+// 출처마다 방향 설명이 엇갈리는 항목을 읽는 방향. 기본값은 더 많은 출처를 따르고, 레시피 탭에서 뒤집을 수 있음
+const RC_OPT = { shadingFlip: false, shadowFlip: false, ...(typeof store !== 'undefined' ? store.get('rcOpt', {}) : {}) };
+const RC_TONE_HUE = { sepia: 70, red: 28, green: 150, blue: 245, purple: 310 };   // Oklab 색상각
+const RC_FILTER_KO = { none: '없음', f1: '1', f2: '2', f3: '3', f4: '4', yellow: '노랑', orange: '주황', red: '빨강', green: '초록', blue: '파랑' };
+const RC_TONE_KO = { sepia: '세피아', red: '빨강', green: '초록', blue: '파랑', purple: '보라', bw: '흑백' };
+const RC_WB_KO = { auto: '자동', daylight: '주광', shade: '그늘', cloudy: '흐림', 'fl-d': '형광등 D(주광색)', 'fl-n': '형광등 N(주백색)', 'fl-w': '형광등 W(백색)', 'fl-l': '형광등 L(전구색)', tungsten: '텅스텐', cte: 'CTE' };
+const RC_CROSS_KO = ['', '파랑', '자홍', '노랑'];
+function rcDefaults(base) { const B = RC_BASES[base] || RC_BASES.standard; return { sat: 0, hue: 0, key: 0, con: 0, conH: 0, conS: 0, shading: 0, clarity: 0, toning: 0, toneColor: '', filter: 'none', grain: 0, ...(B.def || {}) }; }
+function rcWbMatrix(R) {
+  const fl = /^fl-/.test(R.wb);
+  const K = R.wb === 'kelvin' ? clamp(+R.kelvin || WB_REF, 2500, 10000) : RC_WB_K[R.wb] || WB_REF;
+  const mired = 1e6 / K - (R.wbA || 0) * RC_STEP_MIRED;   // A(앰버) 쪽: 카메라가 더 푸른 빛을 가정한 것과 같아 사진이 따뜻해짐
+  const duv = (fl ? RC_FL_DUV : 0) - (R.wbG || 0) * RC_STEP_DUV;   // G 쪽: 자홍빛 조명을 가정한 것과 같아 사진이 초록으로 기욺
+  const setK = 1e6 / clamp(mired, 1e6 / 20000, 1e6 / 1700);
+  if (Math.abs(setK - WB_REF) < 1 && !duv) return null;
+  return wbMatrix(setK, duv);
+}
+function recipeToParams(R) {
+  const B = RC_BASES[R.base] || RC_BASES.standard;
+  const p = { ...PARAM_DEFAULT, ...(R.base === 'cross' ? B.variants[clamp((R.cross | 0) - 1, 0, 2)] : B.p) };
+  const q = v => clamp(v || 0, -4, 4) / 4;
+  // 채도는 한 칸에 ×1.2(곱), 색상은 한 칸에 6°, 대비는 한 칸에 0.25
+  if (!p.mono) { p.sat = clamp((1 + p.sat) * Math.pow(1.2, clamp(R.sat || 0, -4, 4)) - 1, -1, 1.5); p.hueRot = q(R.hue) * 24; }
+  p.contrast = clamp(p.contrast + q(R.con) * 1.0, -1, 1);
+  p.key = clamp((p.key || 0) + q(R.key), -1, 1); p.hlCon = clamp((p.hlCon || 0) + q(R.conH), -1, 1); p.shLift = clamp((p.shLift || 0) + (RC_OPT.shadowFlip ? -1 : 1) * q(R.conS), -1, 1);
+  if (R.toneColor === 'bw' && B.tone) { p.mono = true; p.filter = 'none'; }
+  if (p.mono) p.filter = RC_FILTER_KO[R.filter] ? R.filter : 'none';
+  const t = q(R.toning);
+  if (t) {
+    if (B.tone === 'hi') p.hiAmt = clamp(p.hiAmt + t * 1.2, 0, 2.5);
+    else if (B.tone === 'split') { p.hiHue = 35; p.hiAmt = clamp(p.hiAmt + Math.max(0, t) * 1.0, 0, 2.5); p.shAmt = clamp(p.shAmt + Math.min(0, t) * -0.8, 0, 2.5); }
+    else if (B.tone === 'mono') {
+      p.tone = R.toneColor ? Math.abs(t) : t;
+      if (R.toneColor && RC_TONE_HUE[R.toneColor] != null) p.toneWarm = RC_TONE_HUE[R.toneColor];
+      else if (B.toneWarm) p.toneWarm = B.toneWarm;
+    }
+  }
+  const M = rcWbMatrix(R); if (M) p.wbM = M.map(r => r.map(v => Math.round(v * 1e6) / 1e6));
+  return p;
+}
+function recipeToFx(R) {
+  const B = RC_BASES[R.base] || RC_BASES.standard;
+  const fx = B.fx || {}, g = [0, 20, 35, 55][clamp(R.grain | 0, 0, 3)];
+  return {
+    grain: clamp(g + (fx.grain || 0), 0, 100), grainSize: R.grain ? [45, 25, 45, 70][clamp(R.grainSize | 0, 0, 3)] : (fx.grainSize || 45),
+    vignette: clamp((fx.vignette || 0) - (RC_OPT.shadingFlip ? -1 : 1) * Math.sign(R.shading || 0) * 28 * Math.pow(Math.abs(R.shading || 0), 0.6), -100, 100),
+    clarity: clamp((R.clarity || 0) * 25 + (R.base === 'hdr' ? 20 + 15 * clamp(R.hdr ?? 2, 0, 4) : 0), -100, 100),
+    exposure: clamp(R.ev || 0, -2, 2)
+  };
+}
+const rcSign = v => (v > 0 ? '+' : '') + v;
+function recipeToText(R) {
+  const B = RC_BASES[R.base] || RC_BASES.standard, L = [];
+  L.push(`기본 이미지: ${B.name}${R.base === 'cross' ? ' ' + RC_CROSS_KO[R.cross] : ''}`);
+  if (R.base === 'hdr') L.push(`HDR 톤 레벨: ${R.hdr}`);
+  if (!B.p || !B.p.mono) { L.push(`채도: ${rcSign(R.sat)}`); L.push(`색상: ${rcSign(R.hue)}`); }
+  L.push(`하이/로우 키: ${rcSign(R.key)}`, `대비: ${rcSign(R.con)}`, `대비(하이라이트): ${rcSign(R.conH)}`, `대비(섀도): ${rcSign(R.conS)}`);
+  L.push(`셰이딩: ${rcSign(R.shading)}`, `클래리티: ${rcSign(R.clarity)}`);
+  if (B.tone) L.push(`토닝: ${R.toneColor === 'bw' ? '흑백' : R.toneColor ? RC_TONE_KO[R.toneColor] + ' ' + Math.abs(R.toning) : rcSign(R.toning)}`);
+  if (B.p && B.p.mono) L.push(`필터 효과: ${RC_FILTER_KO[R.filter] || '없음'}`);
+  L.push(`그레인 효과: ${['끔', '약', '중', '강'][R.grain | 0]}`);
+  if (R.grain) L.push(`그레인 크기: ${['', '작게', '보통', '크게'][R.grainSize | 0] || '보통'}`);
+  const wb = R.wb === 'kelvin' ? `${R.kelvin}K` : RC_WB_KO[R.wb] || '자동';
+  const sh = [R.wbA ? (R.wbA > 0 ? 'A' + R.wbA : 'B' + -R.wbA) : '', R.wbG ? (R.wbG > 0 ? 'G' + R.wbG : 'M' + -R.wbG) : ''].filter(Boolean).join(' ');
+  L.push(`화이트 밸런스: ${wb}${sh ? ', ' + sh : ''}`);
+  L.push(`노출 보정: ${rcSign(Math.round(R.ev * 10) / 10)}`);
+  return L.join('\n');
+}
+// 앱에 넣어 둔 예시 레시피. 모두 이 앱이 직접 정한 값이에요
+const RC_EXAMPLES = [
+  { id: 'r-dusk', name: '저녁 골목', sub: '시네마(노랑)풍 바탕의 묵직한 저녁 색', r: { base: 'cineY', sat: -1, key: -1, con: 1, conS: -1, toning: 1, shading: -1, clarity: 1, grain: 1, grainSize: 2, wb: 'daylight', wbA: 2 } },
+  { id: 'r-mint', name: '민트 극장', sub: '시네마(초록)풍 바탕의 서늘한 실내 색', r: { base: 'cineG', sat: -1, hue: 1, key: 0, con: 0, conH: -1, conS: 1, toning: 1, shading: -1, grain: 1, wb: 'auto', wbG: 1 } },
+  { id: 'r-noon', name: '한낮 슬라이드', sub: '포지티브 필름풍 바탕의 쨍한 한낮', r: { base: 'posi', sat: 1, key: 0, con: 2, conH: -1, conS: -1, clarity: 1, wb: 'daylight', wbA: 1 } },
+  { id: 'r-overcast', name: '흐린 날 네거티브', sub: '네거티브 필름풍 바탕의 부드러운 흐린 날', r: { base: 'nega', sat: -1, key: 1, con: 0, conH: -1, conS: 0, wb: 'cloudy', wbA: 1, wbG: -1, ev: 0.3 } },
+  { id: 'r-silver', name: '은빛 거리', sub: '블리치 바이패스풍 바탕의 차가운 도시', r: { base: 'bleach', sat: -1, con: 1, clarity: 2, shading: -1, wb: 'auto', wbA: -2 } },
+  { id: 'r-push', name: '거친 증감 현상', sub: '고대비 흑백 바탕의 거친 입자', r: { base: 'hicon', con: 1, filter: 'f3', shading: -2, grain: 3, grainSize: 3 } },
+  { id: 'r-sepia', name: '옛 사진첩', sub: '소프트 모노톤 바탕의 세피아 흑백', r: { base: 'softmono', key: 1, toning: 2, toneColor: 'sepia', grain: 1, grainSize: 1, shading: -1 } }
+];
+// 예시 레시피와 내가 저장한 레시피를 '레시피' 분류에 올림
+const rcFull = r => ({ ...RECIPE_DEFAULT, ...rcDefaults(r.base || 'standard'), ...r });
+RC_EXAMPLES.forEach(e => { const recipe = rcFull(e.r); addLook({ id: e.id, name: e.name, cat: 'recipe', sub: e.sub, kind: 'param', params: recipeToParams(recipe), recipe }); });
+store.get('myRecipes', []).forEach(m => { if (m && m.id && m.recipe) { const recipe = { ...RECIPE_DEFAULT, ...m.recipe }; addLook({ id: m.id, name: m.name, cat: 'recipe', sub: '내가 만든 레시피', kind: 'param', params: recipeToParams(recipe), recipe, mineRecipe: true }); } });
+if (state.lookId === 'r-draft') { const recipe = { ...RECIPE_DEFAULT, ...store.get('recipe', {}) }; if (RC_BASES[recipe.base]) addLook({ id: 'r-draft', name: '레시피 편집 중', cat: 'recipe', sub: '레시피 탭에서 고치는 중', kind: 'param', params: recipeToParams(recipe), recipe }); }
+if (!looks.has(state.lookId)) state.lookId = 'kodak-portra-400-2';
+
+/* ================= LUT 파일 읽기 ================= */
+async function decodeHald(blob) {
+  let bmp;
+  try { bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
+  catch { bmp = await createImageBitmap(blob); }
+  const W = bmp.width, H = bmp.height, Lv = Math.round(Math.cbrt(W));
+  if (W !== H || Lv * Lv * Lv !== W || Lv < 2) { bmp.close && bmp.close(); throw new Error('hald-size'); }
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0); bmp.close && bmp.close();
+  const px = ctx.getImageData(0, 0, W, H).data, N = Lv * Lv;
+  const data = new Uint8Array(N * N * N * 3);
+  let mono = true;
+  for (let i = 0, j = 0; i < px.length; i += 4, j += 3) {
+    data[j] = px[i]; data[j + 1] = px[i + 1]; data[j + 2] = px[i + 2];
+    if (mono && (Math.abs(px[i] - px[i + 1]) > 2 || Math.abs(px[i + 1] - px[i + 2]) > 2)) mono = false;
+  }
+  return { N, data, isFloat: false, mono, dmin: [0, 0, 0], dmax: [1, 1, 1] };
+}
+function parseCube(text) {
+  let N = 0, title = '', dmin = [0, 0, 0], dmax = [1, 1, 1];
+  const vals = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line[0] === '#') continue;
+    const up = line.split(/\s+/), k = up[0].toUpperCase();
+    if (k === 'TITLE') { title = line.slice(5).trim().replace(/^"|"$/g, ''); continue; }
+    if (k === 'LUT_3D_SIZE') { N = parseInt(up[1], 10); continue; }
+    if (k === 'LUT_1D_SIZE') throw new Error('cube-1d');
+    if (k === 'DOMAIN_MIN') { dmin = up.slice(1, 4).map(Number); continue; }
+    if (k === 'DOMAIN_MAX') { dmax = up.slice(1, 4).map(Number); continue; }
+    if (k === 'LUT_3D_INPUT_RANGE') { const a = +up[1], b = +up[2]; dmin = [a, a, a]; dmax = [b, b, b]; continue; }
+    if (/^[-+.\d]/.test(k)) { vals.push(+up[0], +up[1], +up[2]); continue; }
+  }
+  if (!(N >= 2 && N <= 129)) throw new Error('cube-size');
+  if (vals.length !== N * N * N * 3 || vals.some(v => !Number.isFinite(v))) throw new Error('cube-count');
+  if ([0, 1, 2].some(i => !(dmax[i] > dmin[i]))) throw new Error('cube-domain');
+  const data = Float32Array.from(vals);
+  let mono = true;
+  for (let i = 0; i < data.length && mono; i += 3) if (Math.abs(data[i] - data[i + 1]) > 0.01 || Math.abs(data[i + 1] - data[i + 2]) > 0.01) mono = false;
+  return { N, data, isFloat: true, mono, dmin, dmax, title };
+}
+
+/* ================= WebGL2 ================= */
+const glCanvas = document.createElement('canvas');
+const gl = glCanvas.getContext('webgl2', { alpha: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
+let floatRT = false;
+
+const VS = `#version 300 es
+layout(location=0) in vec2 a_pos; out vec2 v_uv;
+void main(){ v_uv = a_pos*0.5+0.5; gl_Position = vec4(a_pos,0.0,1.0); }`;
+const COMMON = `#version 300 es
+precision highp float; precision highp int; precision highp sampler3D;
+in vec2 v_uv; out vec4 o;
+uniform bool u_enc;
+const vec3 LUMA = vec3(0.2126,0.7152,0.0722);
+vec4 encRT(vec4 v){ return u_enc ? v/(1.0+v) : v; }
+vec4 decRT(vec4 e){ return u_enc ? e/max(1.0-e, vec4(1e-4)) : e; }
+vec3 toSrgb(vec3 l){ l = clamp(l,0.0,1.0); return mix(l*12.92, 1.055*pow(l, vec3(1.0/2.4))-0.055, step(vec3(0.0031308), l)); }
+`;
+// 1단계: 1/4 크기로 줄이면서 선형값과 아주 밝은 부분의 세기(알파)를 저장
+const FS_PRE = COMMON + `
+uniform sampler2D u_src; uniform float u_expo; uniform vec3 u_wb; uniform float u_thr;
+void main(){
+  vec3 lin = texture(u_src, v_uv).rgb * u_wb * u_expo;
+  float l = dot(lin, LUMA);
+  o = encRT(vec4(lin, l * smoothstep(u_thr, u_thr + 0.2, l)));
+}`;
+// 가우스 흐림(한 방향). 선형 보간을 이용한 5번 읽기 근사. 읽는 간격을 1.25배(작은 단계는 1.5배)로 넓혀 9칸 가우스보다 조금 넓게 흐림
+const FS_BLUR = COMMON + `
+uniform sampler2D u_tex; uniform vec2 u_dir;
+void main(){
+  vec2 d1 = u_dir*1.3846153846, d2 = u_dir*3.2307692308;
+  vec4 s = texture(u_tex, v_uv)*0.2270270270;
+  s += (texture(u_tex, v_uv+d1) + texture(u_tex, v_uv-d1))*0.3162162162;
+  s += (texture(u_tex, v_uv+d2) + texture(u_tex, v_uv-d2))*0.0702702703;
+  o = s;
+}`;
+const FS_COPY = COMMON + `
+uniform sampler2D u_tex;
+void main(){ o = texture(u_tex, v_uv); }`;
+// 최종 합성: 노출 → 할레이션과 확산 → 비네팅 → 빛샘 → 밝은 부분 눌러 주기 → 필름 LUT → 페이드 → 입자
+const FS_COMP = COMMON + `
+uniform sampler2D u_src, u_blurA, u_blurB; uniform sampler3D u_lut;
+uniform float u_lutN, u_lutMix; uniform vec3 u_dmin, u_dmax;
+uniform float u_expo; uniform vec3 u_wb;
+uniform bool u_bypass, u_useBlur, u_mono;
+uniform float u_hal, u_bloom, u_vig, u_leak, u_grain, u_cells, u_fade, u_white, u_leakRad, u_clar;
+uniform vec2 u_res, u_leakPos; uniform vec3 u_leakCol; uniform uint u_seed;
+
+uint pcg(uint v){ uint s = v*747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s)*277803737u; return (w >> 22u) ^ w; }
+float rnd(ivec2 p, uint salt){ return float(pcg(uint(p.x) ^ pcg(uint(p.y) ^ salt)))*(1.0/4294967295.0); }
+float vnoise(vec2 x, uint salt){
+  vec2 i = floor(x), f = x - i, u = f*f*(3.0 - 2.0*f); ivec2 p = ivec2(i);
+  float a = rnd(p, salt), b = rnd(p + ivec2(1,0), salt), c = rnd(p + ivec2(0,1), salt), d = rnd(p + ivec2(1,1), salt);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y) - 0.5;
+}
+float grainAt(vec2 x, uint salt){
+  return (vnoise(x, salt) + 0.5*vnoise(mat2(0.8,-0.6,0.6,0.8)*x*1.93 + 31.7, salt ^ 0x9E3779B9u))*3.4;
+}
+// 0.5 위쪽만 부드럽게 눌러서 최댓값 m이 1이 되게 함. m이 1이면 아무것도 바꾸지 않음(확장 라인하르트 곡선)
+vec3 shoulder(vec3 x, float m){
+  const float k = 0.5;
+  float w = max((m - k)/(1.0 - k), 1.0);
+  vec3 t = max(x - k, 0.0)/(1.0 - k);
+  vec3 g = t*(1.0 + t/(w*w))/(1.0 + t);
+  return mix(x, k + (1.0 - k)*g, step(vec3(k), x));
+}
+vec3 lut(vec3 c){
+  c = clamp((c - u_dmin)/(u_dmax - u_dmin), 0.0, 1.0);
+  return texture(u_lut, c*((u_lutN - 1.0)/u_lutN) + 0.5/u_lutN).rgb;
+}
+void main(){
+  vec3 lin = texture(u_src, v_uv).rgb;   // sRGB 텍스처라서 읽을 때 이미 선형값
+  vec2 px = v_uv*u_res;
+  if (u_bypass){ o = vec4(toSrgb(lin), 1.0); return; }
+  lin *= u_wb*u_expo;
+  float aspect = u_res.x/u_res.y;
+  vec3 add = vec3(0.0);   // 할레이션과 빛샘처럼 새로 더해지는 빛
+  if (u_useBlur){
+    vec4 a = decRT(texture(u_blurA, v_uv)), b = decRT(texture(u_blurB, v_uv));
+    if (u_clar != 0.0){   // 클래리티: 둘레(흐린 사진)보다 밝은 곳은 더 밝게, 어두운 곳은 더 어둡게. 로그 밝기 차이에 비례
+      float Y = dot(lin, LUMA), Yb = dot(b.rgb, LUMA);
+      float d = clamp(log2((Y + 0.003)/(Yb + 0.003)), -2.0, 2.0);
+      float w = smoothstep(0.0, 0.02, Y)*(1.0 - 0.7*smoothstep(0.5, 1.0, Y));   // 아주 어두운 잡음과 밝은 부분은 덜 건드림
+      lin *= exp2(u_clar*0.6*d*w);
+    }
+    add = u_hal*1.6*(a.a*0.5 + b.a*0.5)*vec3(1.0, 0.32, 0.10);   // 붉은 번짐
+    lin = mix(lin, a.rgb*0.35 + b.rgb*0.65, u_bloom*0.55);         // 빛을 둘레로 나눠 주는 확산
+  }
+  vec2 q = (v_uv - 0.5)*vec2(aspect, 1.0);
+  float tn = length(q)/length(vec2(aspect, 1.0)*0.5)*abs(u_vig)*(u_vig < 0.0 ? 0.6 : 1.2);   // tanθ
+  float vg = 1.0/((1.0 + tn*tn)*(1.0 + tn*tn));                    // cos⁴θ
+  if (u_vig < 0.0) vg = 1.0/vg;                                    // 음수: 가장자리를 밝게(주변부 밝기를 지나치게 보정한 모양)
+  lin *= vg; add *= vg;   // 렌즈를 지난 빛이 필름에서 번지므로 할레이션도 함께 어두워짐
+  if (u_leak > 0.0){      // 빛샘은 렌즈를 거치지 않고 카메라 틈으로 들어온 빛
+    vec2 lp = (v_uv - u_leakPos)*vec2(aspect, 1.0);
+    add += u_leak*1.4*exp(-dot(lp, lp)/(u_leakRad*u_leakRad))*u_leakCol;
+  }
+  // 빛이 더해진 곳에서만 흰 점을 올려서, 빛이 닿지 않은 곳의 밝은 부분은 그대로 둠
+  // 가장자리를 밝게 했으면 그만큼 흰 점도 올려서 밝아진 곳이 하얗게 잘리지 않고 부드럽게 눌리게 함
+  vec3 c = toSrgb(shoulder(lin + add, (u_white + max(add.r, max(add.g, add.b)))*(u_vig < 0.0 ? vg : 1.0)));
+  if (u_lutMix > 0.0) c = mix(c, lut(c), u_lutMix);
+  c = mix(c, 0.075 + c*0.9, u_fade);
+  if (u_grain > 0.0){
+    vec2 gp = px*(u_cells/max(u_res.x, u_res.y));
+    float l = dot(c, LUMA);
+    float cellPx = max(u_res.x, u_res.y)/u_cells;   // 입자 한 칸이 차지하는 픽셀 수
+    // 한 픽셀에 입자 여러 칸이 들어가면 줄여 본 사진처럼 평균이 되어 약해짐
+    float amp = u_grain*0.085*(0.3 + 0.7*clamp(4.0*l*(1.0 - l), 0.0, 1.0))*min(cellPx, 1.0);
+    float n = grainAt(gp, u_seed);
+    if (u_mono) c += n*amp;
+    else c += amp*(0.75*n + 0.45*vec3(grainAt(gp, u_seed + 101u), grainAt(gp, u_seed + 202u), grainAt(gp, u_seed + 303u)));
+  }
+  c += (rnd(ivec2(px), u_seed + 7u) - 0.5)/255.0;   // 계단 무늬를 줄이는 아주 약한 디더링
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function program(fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.bindAttribLocation(p, 0, 'a_pos'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  return { p, u: name => (name in u ? u[name] : (u[name] = gl.getUniformLocation(p, name))) };
+}
+let P = null, vao = null, dummy3D = null, chain = null, thumbRT = null;
+function texParams(target, minF, magF) {
+  gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, minF); gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, magF);
+  gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  if (target === gl.TEXTURE_3D) gl.texParameteri(target, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+}
+function makeRT(w, h, forceByte) {
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  if (floatRT && !forceByte) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  texParams(gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR);
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { tex, fb, w, h, ok };
+}
+function freeRT(rt) { if (rt) { gl.deleteTexture(rt.tex); gl.deleteFramebuffer(rt.fb); } }
+function initGL() {
+  if (!gl) return false;
+  if (gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')) {
+    floatRT = true; const t = makeRT(4, 4); floatRT = t.ok; freeRT(t);
+  }
+  P = { pre: program(FS_PRE), blur: program(FS_BLUR), copy: program(FS_COPY), comp: program(FS_COMP) };
+  vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  dummy3D = uploadLut({ N: 2, data: new Uint8Array([0,0,0, 255,0,0, 0,255,0, 255,255,0, 0,0,255, 255,0,255, 0,255,255, 255,255,255]), isFloat: false });
+  return true;
+}
+function uploadLut(lut) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, t);
+  // 3D 텍스처는 뒤집기 옵션을 켜면 오류가 나므로 꼭 끔
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  const N = lut.N;
+  let data = lut.data;
+  if (lut.isFloat) { data = new Uint8Array(lut.data.length); for (let i = 0; i < data.length; i++) data[i] = Math.round(clamp(lut.data[i], 0, 1) * 255); }
+  while (gl.getError() !== gl.NO_ERROR) { /* 전에 쌓인 오류 비움 */ }
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, N, N, N, 0, gl.RGB, gl.UNSIGNED_BYTE, data);
+  const err = gl.getError();
+  texParams(gl.TEXTURE_3D, gl.LINEAR, gl.LINEAR);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+  if (err) { gl.deleteTexture(t); throw new Error('lut-upload ' + err); }
+  return t;
+}
+function uploadPhoto(source, mip) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  // SRGB8_ALPHA8: 읽을 때 GPU가 sRGB를 선형값으로 바꿔 줌. 축소용 밉맵도 선형값 기준으로 평균
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  if (mip) { gl.generateMipmap(gl.TEXTURE_2D); texParams(gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR); }
+  else texParams(gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR);
+  return t;
+}
+function ensureChain(w, h) {
+  const aw = Math.max(1, Math.ceil(w / 4)), ah = Math.max(1, Math.ceil(h / 4));
+  const bw = Math.max(1, Math.ceil(w / 8)), bh = Math.max(1, Math.ceil(h / 8));
+  if (chain && chain.a.w === aw && chain.a.h === ah) return chain;
+  if (chain) Object.values(chain).forEach(freeRT);
+  chain = { a: makeRT(aw, ah), ta: makeRT(aw, ah), b: makeRT(bw, bh), tb: makeRT(bw, bh) };
+  return chain;
+}
+function bindTex(unit, target, tex) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, tex); }
+function drawTo(rt, w, h) { gl.bindFramebuffer(gl.FRAMEBUFFER, rt ? rt.fb : null); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+function blurPass(src, dst, dx, dy) {
+  gl.useProgram(P.blur.p); bindTex(0, gl.TEXTURE_2D, src.tex);
+  gl.uniform1i(P.blur.u('u_tex'), 0); gl.uniform2f(P.blur.u('u_dir'), dx, dy);
+  drawTo(dst, dst.w, dst.h);
+}
+
+// 렌더링 값 준비
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function renderParams(over) {
+  const a = state.adjust, e = state.effects;
+  const t = a.temp / 100, ti = a.tint / 100;
+  let wb = [1 + 0.2 * t, 1 - 0.12 * ti, 1 - 0.2 * t];
+  const y = wb[0] * 0.2126 + wb[1] * 0.7152 + wb[2] * 0.0722; wb = wb.map(v => v / y);
+  const expo = Math.pow(2, a.exposure);
+  const rnd = mulberry32(state.seed), side = Math.floor(rnd() * 4), along = 0.15 + rnd() * 0.7;
+  const leakPos = [[along, -0.05], [1.05, along], [along, 1.05], [-0.05, along]][side];
+  const warmPick = rnd();
+  const look = looks.get(state.lookId);
+  const lut = look && look.status === 'ready' ? look.lut : null;
+  return Object.assign({
+    bypass: state.compare, lut, lutMix: lut ? a.mix / 100 : 0,
+    expo, wb, fade: a.fade / 100,
+    hal: e.halation / 100, bloom: e.bloom / 100, vig: e.vignette / 100, leak: e.leak / 100, clar: (e.clarity || 0) / 100,
+    grain: e.grain / 100, cells: 1800 - 1350 * (e.grainSize / 100),
+    leakPos, leakRad: 0.32 + rnd() * 0.25, leakCol: warmPick < 0.5 ? [1, 0.36, 0.1] : [1, 0.55, 0.22],
+    white: Math.max(1, expo * Math.max(...wb)),
+    mono: !!(lut && (lut.monoGrain ?? lut.mono))
+  }, over || {});
+}
+function renderGL(srcTex, w, h, R, target) {
+  const useBlur = !R.bypass && (R.hal > 0.001 || R.bloom > 0.001 || Math.abs(R.clar || 0) > 0.001);
+  if (useBlur) {
+    const C = ensureChain(w, h);
+    gl.useProgram(P.pre.p); bindTex(0, gl.TEXTURE_2D, srcTex);
+    gl.uniform1i(P.pre.u('u_src'), 0); gl.uniform1i(P.pre.u('u_enc'), floatRT ? 0 : 1);
+    gl.uniform1f(P.pre.u('u_expo'), R.expo); gl.uniform3fv(P.pre.u('u_wb'), R.wb); gl.uniform1f(P.pre.u('u_thr'), 0.72);
+    drawTo(C.a, C.a.w, C.a.h);
+    gl.useProgram(P.blur.p); gl.uniform1i(P.blur.u('u_enc'), floatRT ? 0 : 1);
+    blurPass(C.a, C.ta, 1.25 / C.a.w, 0); blurPass(C.ta, C.a, 0, 1.25 / C.a.h);
+    gl.useProgram(P.copy.p); bindTex(0, gl.TEXTURE_2D, C.a.tex); gl.uniform1i(P.copy.u('u_tex'), 0);
+    drawTo(C.b, C.b.w, C.b.h);
+    blurPass(C.b, C.tb, 1.5 / C.b.w, 0); blurPass(C.tb, C.b, 0, 1.5 / C.b.h);
+  }
+  if (!target) {
+    if (glCanvas.width !== w) glCanvas.width = w;
+    if (glCanvas.height !== h) glCanvas.height = h;
+    if (gl.drawingBufferWidth < w || gl.drawingBufferHeight < h) throw new Error('drawing-buffer');
+  }
+  const U = P.comp.u;
+  gl.useProgram(P.comp.p);
+  bindTex(0, gl.TEXTURE_2D, srcTex);
+  bindTex(1, gl.TEXTURE_2D, useBlur ? chain.a.tex : null);
+  bindTex(2, gl.TEXTURE_2D, useBlur ? chain.b.tex : null);
+  bindTex(3, gl.TEXTURE_3D, R.lut ? R.lut.tex : dummy3D);
+  gl.uniform1i(U('u_src'), 0); gl.uniform1i(U('u_blurA'), 1); gl.uniform1i(U('u_blurB'), 2); gl.uniform1i(U('u_lut'), 3);
+  gl.uniform1i(U('u_enc'), floatRT ? 0 : 1);
+  gl.uniform1i(U('u_bypass'), R.bypass ? 1 : 0); gl.uniform1i(U('u_useBlur'), useBlur ? 1 : 0); gl.uniform1i(U('u_mono'), R.mono ? 1 : 0);
+  gl.uniform1f(U('u_lutN'), R.lut ? R.lut.N : 2); gl.uniform1f(U('u_lutMix'), R.lutMix);
+  gl.uniform3fv(U('u_dmin'), R.lut ? R.lut.dmin : [0, 0, 0]); gl.uniform3fv(U('u_dmax'), R.lut ? R.lut.dmax : [1, 1, 1]);
+  gl.uniform1f(U('u_expo'), R.expo); gl.uniform3fv(U('u_wb'), R.wb);
+  gl.uniform1f(U('u_hal'), R.hal); gl.uniform1f(U('u_bloom'), R.bloom); gl.uniform1f(U('u_vig'), R.vig);
+  gl.uniform1f(U('u_leak'), R.leak); gl.uniform1f(U('u_grain'), R.grain); gl.uniform1f(U('u_cells'), R.cells);
+  gl.uniform1f(U('u_fade'), R.fade); gl.uniform1f(U('u_white'), R.white); gl.uniform1f(U('u_leakRad'), R.leakRad); gl.uniform1f(U('u_clar'), R.clar || 0);
+  gl.uniform2f(U('u_res'), w, h); gl.uniform2fv(U('u_leakPos'), R.leakPos); gl.uniform3fv(U('u_leakCol'), R.leakCol);
+  gl.uniform1ui(U('u_seed'), state.seed >>> 0);
+  drawTo(target, w, h);
+}
+
+/* ================= 사진과 예시 장면 ================= */
+const MAX_PIXELS = 16e6, MAX_LONG = 6000, PREVIEW_LONG = 2048;
+let badgeClosed = false;
+const img = { full: null, w: 0, h: 0, previewTex: null, thumbTex: null, isSample: true };
+const CHART = [[115,82,68],[194,150,130],[98,122,157],[87,108,67],[133,128,177],[103,189,170],[214,126,44],[80,91,166],[193,90,99],[94,60,108],[157,188,64],[224,163,46],[56,61,150],[70,148,73],[175,54,60],[231,199,31],[187,86,149],[8,133,161],[243,243,242],[200,200,200],[160,160,160],[122,122,121],[85,85,85],[52,52,52]];
+function makeSample() {
+  const W = 1800, H = 1200, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  let g = x.createLinearGradient(0, 0, 0, H * 0.6);
+  g.addColorStop(0, '#1c3768'); g.addColorStop(0.45, '#6582b0'); g.addColorStop(0.8, '#e9a87b'); g.addColorStop(1, '#f7c890');
+  x.fillStyle = g; x.fillRect(0, 0, W, H * 0.6);
+  const sx = W * 0.7, sy = H * 0.44;
+  g = x.createRadialGradient(sx, sy, 0, sx, sy, W * 0.32);
+  g.addColorStop(0, 'rgba(255,250,236,1)'); g.addColorStop(0.07, 'rgba(255,232,196,.9)'); g.addColorStop(0.3, 'rgba(255,186,120,.3)'); g.addColorStop(1, 'rgba(255,170,100,0)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H * 0.6);
+  x.fillStyle = '#fffef8'; x.beginPath(); x.arc(sx, sy, W * 0.024, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#2b3740'; x.beginPath(); x.moveTo(0, H * 0.6);
+  for (let i = 0; i <= 60; i++) { const px = W * i / 60; x.lineTo(px, H * (0.535 + 0.03 * Math.sin(i * 0.35) + 0.018 * Math.sin(i * 1.3 + 1))); }
+  x.lineTo(W, H * 0.6); x.closePath(); x.fill();
+  g = x.createLinearGradient(0, H * 0.6, 0, H); g.addColorStop(0, '#46637c'); g.addColorStop(1, '#122334');
+  x.fillStyle = g; x.fillRect(0, H * 0.6, W, H * 0.4);
+  for (let i = 0; i < 46; i++) {
+    const yy = H * 0.61 + i * i * 0.2, w = W * (0.012 + 0.0035 * i);
+    x.fillStyle = `rgba(255,${200 - i * 2},${140 - i * 2},${0.75 - i * 0.015})`;
+    x.fillRect(sx - w / 2 + Math.sin(i * 2.1) * W * 0.01, yy, w, 3 + i * 0.12);
+  }
+  const cx = W * 0.05, cy = H * 0.63, cw = W * 0.42, chh = H * 0.31;
+  x.fillStyle = '#1e1e1e'; x.fillRect(cx, cy, cw, chh);
+  const gap = W * 0.008, pw = (cw - gap * 7) / 6, ph = (chh - gap * 5) / 4;
+  CHART.forEach((rgb, i) => { x.fillStyle = `rgb(${rgb})`; x.fillRect(cx + gap + (i % 6) * (pw + gap), cy + gap + Math.floor(i / 6) * (ph + gap), pw, ph); });
+  const gx = W * 0.52, gy = H * 0.85, gw = W * 0.43, gh = H * 0.08;
+  for (let i = 0; i < 11; i++) { const v = Math.round(255 * i / 10); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(gx + gw * i / 11, gy, gw / 11 + 1, gh); }
+  return c;
+}
+function fitCanvas(source, sw, sh, maxLong, maxPix) {
+  let k = Math.min(1, maxLong / Math.max(sw, sh));
+  if (maxPix) k = Math.min(k, Math.sqrt(maxPix / (sw * sh)));
+  const w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(source, 0, 0, w, h);
+  return c;
+}
+function setImage(source, sw, sh, isSample) {
+  img.full = fitCanvas(source, sw, sh, MAX_LONG, MAX_PIXELS);
+  img.w = img.full.width; img.h = img.full.height; img.isSample = isSample;
+  if (!gl) { drawNoGL(); return; }
+  if (img.previewTex) gl.deleteTexture(img.previewTex);
+  if (img.thumbTex) gl.deleteTexture(img.thumbTex);
+  img.previewTex = uploadPhoto(fitCanvas(img.full, img.w, img.h, PREVIEW_LONG), true);
+  // 썸네일: 가운데를 3:2로 잘라 192×128
+  const t = document.createElement('canvas'); t.width = 192; t.height = 128;
+  const tx = t.getContext('2d'); const r = Math.max(192 / img.w, 128 / img.h);
+  tx.imageSmoothingQuality = 'high'; tx.drawImage(img.full, (192 - img.w * r) / 2, (128 - img.h * r) / 2, img.w * r, img.h * r);
+  img.thumbTex = uploadPhoto(t, false);
+  $('#sampleBadge').hidden = !isSample || badgeClosed;
+  looks.forEach(l => { l.thumbDirty = true; });
+  scheduleThumbs(); requestRender();
+}
+async function readExifDate(file) {
+  try {
+    const v = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+    if (v.getUint16(0) !== 0xFFD8) return null;
+    let off = 2;
+    while (off + 4 <= v.byteLength) {
+      const marker = v.getUint16(off), len = v.getUint16(off + 2);
+      if ((marker & 0xFF00) !== 0xFF00 || marker === 0xFFDA) return null;
+      if (marker === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) {
+        const t = off + 10, le = v.getUint16(t) === 0x4949;
+        const u16 = o => v.getUint16(t + o, le), u32 = o => v.getUint32(t + o, le);
+        const find = (ifd, tag) => { const n = u16(ifd); for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; if (u16(e) === tag) return e; } return -1; };
+        const ascii = e => { const n = u32(e + 4), o = n > 4 ? u32(e + 8) : e + 8; let s = ''; for (let i = 0; i < n - 1; i++) s += String.fromCharCode(v.getUint8(t + o + i)); return s; };
+        const ifd0 = u32(4); let s = null;
+        const ex = find(ifd0, 0x8769);
+        if (ex >= 0) { const e = find(u32(ex + 8), 0x9003); if (e >= 0) s = ascii(e); }
+        if (!s) { const e = find(ifd0, 0x0132); if (e >= 0) s = ascii(e); }
+        const m = s && s.match(/^(\d{4}):(\d{2}):(\d{2})/);
+        if (!m || +m[1] < 1900 || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return null;   // 시계를 맞추지 않은 카메라의 0000:00:00 등
+        return `${m[1]}-${m[2]}-${m[3]}`;
+      }
+      off += 2 + len;
+    }
+  } catch { /* 사진 정보가 없거나 깨졌으면 무시 */ }
+  return null;
+}
+const isoDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+async function openPhoto(file) {
+  if (!file) return;
+  if (/\.cube$/i.test(file.name)) return importLut(file);
+  if (file.type && !file.type.startsWith('image/')) { toast('사진 파일(JPG, PNG 등)을 골라 주세요.'); return; }
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    setImage(im, im.naturalWidth, im.naturalHeight, false);
+    state.date = (await readExifDate(file)) || isoDate(new Date(file.lastModified || Date.now()));
+    $('#dateValue').value = state.date;
+    requestRender();   // 날짜를 읽은 뒤 다시 그림
+    toast('사진을 열었어요.');
+  } catch {
+    toast('이 사진 형식은 이 기기에서 열 수 없어요. JPG나 PNG로 바꿔서 열어 주세요.');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ================= 테두리, 날짜 ================= */
+function layoutFor(iw, ih, type) {
+  const Lg = Math.max(iw, ih), mm = Lg / 36; // 긴 변을 35mm 필름 화면의 36mm로 봄
+  if (type === 'border') { const m = Math.round(Lg * 0.045); return { type, W: iw + 2 * m, H: ih + 2 * m, x: m, y: m, mm }; }
+  if (type === 'instant') { const s = Math.round(iw * 0.06), b = Math.round(iw * 0.24); return { type, W: iw + 2 * s, H: ih + s + b, x: s, y: s, mm }; }
+  if (type === 'film35') {
+    const m = Math.round(5.5 * mm), gapE = Math.round(1.2 * mm);  // 3:2 사진이면 필름 폭 35mm - 화면 24mm = 위아래 5.5mm. 다른 비율이면 띠가 35mm보다 넓어짐
+    return iw >= ih ? { type, W: iw + 2 * gapE, H: ih + 2 * m, x: gapE, y: m, mm, horiz: true }
+                    : { type, W: iw + 2 * m, H: ih + 2 * gapE, x: m, y: gapE, mm, horiz: false };
+  }
+  return { type: 'none', W: iw, H: ih, x: 0, y: 0, mm };
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawFilmStrip(ctx, lay, k, W, H, label) {
+  ctx.fillStyle = '#120f0d'; ctx.fillRect(0, 0, W, H);
+  const mm = lay.mm * k, horiz = lay.horiz;
+  const along = horiz ? W : H, across = horiz ? H : W;
+  // KS 퍼포레이션: 간격 4.75mm, 필름 길이 방향 1.98mm, 폭 방향 2.79mm, 가장자리에서 약 2mm
+  const pitch = 4.75 * mm, hA = 1.98 * mm, hC = 2.79 * mm, edge = 2.0 * mm;
+  ctx.fillStyle = '#ebe7de';
+  const start = ((along % pitch) - pitch + (pitch - hA)) / 2;
+  for (let a = start; a < along; a += pitch) {
+    for (const c0 of [edge, across - edge - hC]) {
+      if (horiz) roundRect(ctx, a, c0, hA, hC, hA * 0.25); else roundRect(ctx, c0, a, hC, hA, hA * 0.25);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = 'rgba(232,165,90,.88)'; ctx.textBaseline = 'middle';
+  ctx.font = `500 ${Math.max(6, 1.3 * mm)}px "IBM Plex Mono", ui-monospace, monospace`;
+  const n = state.frameNo, top = `${label}   ${n}`, bottom = `▸ ${n}A          ${n + 1}          ▸ ${n + 1}A`;
+  if (horiz) { ctx.fillText(top, 4 * mm, edge / 2); ctx.fillText(bottom, 4 * mm, H - edge / 2); }
+  else {
+    ctx.save(); ctx.translate(edge / 2, H - 4 * mm); ctx.rotate(-Math.PI / 2); ctx.fillText(top, 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(W - edge / 2, H - 4 * mm); ctx.rotate(-Math.PI / 2); ctx.fillText(bottom, 0, 0); ctx.restore();
+  }
+}
+const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+function segPolys(w, t) {
+  const g = t * 0.2, ht = t / 2;
+  const Hs = (yc, x1, x2) => [[x1, yc], [x1 + ht, yc - ht], [x2 - ht, yc - ht], [x2, yc], [x2 - ht, yc + ht], [x1 + ht, yc + ht]];
+  const Vs = (xc, y1, y2) => [[xc, y1], [xc + ht, y1 + ht], [xc + ht, y2 - ht], [xc, y2], [xc - ht, y2 - ht], [xc - ht, y1 + ht]];
+  return { a: Hs(ht, ht + g, w - ht - g), g: Hs(0.5, ht + g, w - ht - g), d: Hs(1 - ht, ht + g, w - ht - g),
+           f: Vs(ht, ht + g, 0.5 - g), e: Vs(ht, 0.5 + g, 1 - ht - g), b: Vs(w - ht, ht + g, 0.5 - g), c: Vs(w - ht, 0.5 + g, 1 - ht - g) };
+}
+// 7개 막대 숫자로 날짜를 그리고, 'lighter'로 겹쳐서 빛이 더해진 것처럼 보이게 함
+function drawDate(ctx, text, ix, iy, iw, ih, color) {
+  const S = Math.min(iw, ih), h = S * 0.042, w = 0.52, t = 0.13, skew = 0.12;
+  const adv = ch => ch === ' ' ? 0.42 * h : ch === "'" ? 0.3 * h : (w + 0.2) * h;
+  const total = [...text].reduce((s, ch) => s + adv(ch), 0);
+  let x = ix + iw - S * 0.05 - total; const y = iy + ih - S * 0.05 - h;
+  const polys = segPolys(w, t), path = new Path2D();
+  const add = (pts, ox) => { pts.forEach(([px, py], i) => { const X = ox + (px + skew * (1 - py)) * h, Y = y + py * h; i ? path.lineTo(X, Y) : path.moveTo(X, Y); }); path.closePath(); };
+  for (const ch of text) {
+    if (ch === "'") add([[0.06, 0], [0.06 + t, 0], [0.06 + t * 0.55, 0.3], [0.06 - t * 0.25, 0.3]], x);
+    else if (SEG[ch]) for (const s of SEG[ch]) add(polys[s], x);
+    x += adv(ch);
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = color;
+  ctx.shadowColor = color; ctx.shadowBlur = h * 0.6; ctx.globalAlpha = 0.7; ctx.fill(path);
+  ctx.shadowBlur = h * 0.12; ctx.globalAlpha = 0.85; ctx.fill(path);
+  ctx.restore();
+}
+function dateText() {
+  const m = (state.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `'${m[1].slice(2)} ${+m[2]} ${+m[3]}` : '';
+}
+function drawComposite(ctx, lay, k, iw, ih, src, withDate) {
+  const W = ctx.canvas.width, H = ctx.canvas.height, ix = Math.round(lay.x * k), iy = Math.round(lay.y * k);
+  ctx.clearRect(0, 0, W, H);
+  if (lay.type === 'border' || lay.type === 'instant') { ctx.fillStyle = '#f4f1ea'; ctx.fillRect(0, 0, W, H); }
+  if (lay.type === 'film35') { const l = looks.get(state.lookId); drawFilmStrip(ctx, lay, k, W, H, l && l.kind === 'hald' ? `${l.maker} ${l.name} SIM`.toUpperCase() : (l ? l.name : '')); }
+  ctx.drawImage(src, 0, 0, iw, ih, ix, iy, iw, ih);
+  if (lay.type === 'instant') { ctx.strokeStyle = 'rgba(0,0,0,.14)'; ctx.lineWidth = Math.max(1, k * 2); ctx.strokeRect(ix, iy, iw, ih); }
+  const dt = dateText();
+  if (withDate && state.finish.dateOn && dt) drawDate(ctx, dt, ix, iy, iw, ih, state.finish.dateColor);
+}
+function drawCompositeSplit(ctx, lay, k, iw, ih, origSrc, filtSrc, splitX) {
+  const W = ctx.canvas.width, H = ctx.canvas.height, ix = Math.round(lay.x * k), iy = Math.round(lay.y * k);
+  ctx.clearRect(0, 0, W, H);
+  if (lay.type === 'border' || lay.type === 'instant') { ctx.fillStyle = '#f4f1ea'; ctx.fillRect(0, 0, W, H); }
+  if (lay.type === 'film35') { const l = looks.get(state.lookId); drawFilmStrip(ctx, lay, k, W, H, l && l.kind === 'hald' ? `${l.maker} ${l.name} SIM`.toUpperCase() : (l ? l.name : '')); }
+  const sx = Math.round(clamp(splitX, 0, 1) * iw);
+  ctx.drawImage(filtSrc, 0, 0, iw, ih, ix, iy, iw, ih);                 // 오른쪽: 필터
+  ctx.save(); ctx.beginPath(); ctx.rect(ix, iy, sx, ih); ctx.clip();
+  ctx.drawImage(origSrc, 0, 0, iw, ih, ix, iy, iw, ih); ctx.restore();  // 왼쪽: 원본
+  const dt = dateText();
+  if (state.finish.dateOn && dt) drawDate(ctx, dt, ix, iy, iw, ih, state.finish.dateColor);
+  const dx = ix + sx, cy = iy + ih / 2, r = Math.max(9, k * 11);        // 분할선과 손잡이
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = Math.max(1.5, k * 1.5);
+  ctx.beginPath(); ctx.moveTo(dx, iy); ctx.lineTo(dx, iy + ih); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath(); ctx.arc(dx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(20,20,19,.75)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `${Math.round(r * 1.2)}px sans-serif`; ctx.fillText('\u2194', dx, cy);
+  const lab = Math.max(11, k * 12);                                      // 원본/필터 라벨
+  ctx.font = `600 ${lab}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-display') || 'sans-serif'}`;
+  ctx.lineWidth = Math.max(2, k * 3); ctx.strokeStyle = 'rgba(20,20,19,.5)'; ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.textBaseline = 'top';
+  ctx.textAlign = 'left'; ctx.strokeText('원본', ix + lab * 0.7, iy + lab * 0.7); ctx.fillText('원본', ix + lab * 0.7, iy + lab * 0.7);
+  ctx.textAlign = 'right'; ctx.strokeText('필터', ix + iw - lab * 0.7, iy + lab * 0.7); ctx.fillText('필터', ix + iw - lab * 0.7, iy + lab * 0.7);
+  ctx.restore();
+}
+
+/* ================= 미리보기 렌더링 ================= */
+const view = $('#view'), viewport = $('#viewport');
+const splitCanvas = document.createElement('canvas');   // 분할 비교용 필터본 보관
+let raf = 0;
+function requestRender() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderPreview(); }); }
+function drawNoGL() {
+  if ($('#noGL')) return;
+  const d = document.createElement('div'); d.className = 'notice'; d.id = 'noGL';
+  d.innerHTML = '<p>이 기기에서는 WebGL2를 쓸 수 없어서 필터를 적용할 수 없어요. 최신 크롬, 사파리, 엣지에서 열어 주세요.</p>';
+  viewport.appendChild(d);
+}
+function renderPreview() {
+  if (!gl || !P || !img.previewTex || gl.isContextLost()) return;
+  const box = viewport.getBoundingClientRect();
+  const lay = layoutFor(img.w, img.h, state.finish.frame);
+  const s = Math.min((box.width - 24) / lay.W, (box.height - 24) / lay.H);
+  if (!(s > 0)) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let k = s * dpr;
+  if (Math.max(lay.W, lay.H) * k > 2400) k = 2400 / Math.max(lay.W, lay.H);
+  const iw = Math.max(1, Math.round(img.w * k)), ih = Math.max(1, Math.round(img.h * k));
+  view.width = Math.max(1, Math.round(lay.W * k)); view.height = Math.max(1, Math.round(lay.H * k));
+  view.style.width = lay.W * s + 'px'; view.style.height = lay.H * s + 'px';
+  try {
+    if (state.split && !state.compare) {
+      renderGL(img.previewTex, iw, ih, renderParams({ bypass: false }));   // 필터본
+      if (splitCanvas.width !== glCanvas.width || splitCanvas.height !== glCanvas.height) { splitCanvas.width = glCanvas.width; splitCanvas.height = glCanvas.height; }
+      splitCanvas.getContext('2d').drawImage(glCanvas, 0, 0);
+      renderGL(img.previewTex, iw, ih, renderParams({ bypass: true }));     // 원본
+      drawCompositeSplit(view.getContext('2d'), lay, k, iw, ih, glCanvas, splitCanvas, state.splitX);
+    } else {
+      renderGL(img.previewTex, iw, ih, renderParams());
+      drawComposite(view.getContext('2d'), lay, k, iw, ih, glCanvas, !state.compare);
+    }
+  } catch (e) { console.error(e); }
+  updateEdge();
+}
+function updateEdge() {
+  $('#edgeFrame').textContent = `▸ ${state.frameNo}A`;
+  const l = looks.get(state.lookId);
+  $('#edgeName').textContent = l ? (l.kind === 'hald' ? `${l.maker} ${l.name} sim` : l.name) : '';
+}
+
+/* ================= 썸네일 ================= */
+let thumbBusy = false;
+function scheduleThumbs() { if (!thumbBusy) { thumbBusy = true; setTimeout(runThumbs, 30); } }
+function runThumbs() {
+  thumbBusy = false;
+  if (!gl || !img.thumbTex || gl.isContextLost()) return;
+  if (!thumbRT) thumbRT = makeRT(192, 128, true);
+  const buf = new Uint8Array(192 * 128 * 4), id = new ImageData(192, 128);
+  let n = 0;
+  for (const l of looks.values()) {
+    if (!l.thumbDirty || l.status !== 'ready' || !l.canvas) continue;
+    renderGL(img.thumbTex, 192, 128, { bypass: false, lut: l.lut, lutMix: 1, expo: 1, wb: [1, 1, 1], fade: 0, hal: 0, bloom: 0, vig: 0, leak: 0, grain: 0, cells: 1000, leakPos: [0, 0], leakRad: 1, leakCol: [0, 0, 0], white: 1, mono: false }, thumbRT);
+    gl.readPixels(0, 0, 192, 128, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    for (let y = 0; y < 128; y++) id.data.set(buf.subarray((127 - y) * 768, (128 - y) * 768), y * 768);
+    l.canvas.getContext('2d').putImageData(id, 0, 0);
+    l.thumbDirty = false;
+    if (++n >= 4) { scheduleThumbs(); break; }
+  }
+}
+
+/* ================= LUT 준비 ================= */
+async function ensureLook(l) {
+  if (l.status === 'ready' || l.status === 'loading') return;   // 실패했으면 다시 누를 때 다시 시도
+  l.status = 'loading'; updateFilmStates();
+  try {
+    if (l.kind === 'param') l.lut = buildParamLut(l.params);
+    else if (l.kind === 'hald') {
+      // 단독 실행본은 LUT을 파일 안(window.LUT_EMBED)에 담아 두고, 링크로 연 페이지는 luts 폴더에서 받아 옴
+      const res = await fetch((window.LUT_EMBED && window.LUT_EMBED[l.id]) || l.file);
+      if (!res.ok) throw new Error('http ' + res.status);
+      l.lut = await decodeHald(await res.blob());
+    }
+    if (gl && !gl.isContextLost()) l.lut.tex = uploadLut(l.lut);
+    l.status = 'ready'; l.thumbDirty = true;
+  } catch (e) {
+    console.error(e); l.status = 'error';
+    if (l.id === state.lookId) toast(`${l.name} 필름을 불러오지 못했어요. 필름을 다시 누르면 다시 불러와요.`);
+  }
+  updateFilmStates(); scheduleThumbs();
+  if (l.id === state.lookId) { requestRender(); drawChart(); }
+}
+async function preloadAll() {
+  const order = [...looks.values()].sort((a, b) => (a.id === state.lookId ? -1 : b.id === state.lookId ? 1 : 0));
+  for (const l of order) await ensureLook(l);
+}
+function replaceLut(l, lut) {
+  if (l.lut && l.lut.tex && gl && !gl.isContextLost()) gl.deleteTexture(l.lut.tex);
+  l.lut = lut; l.thumbDirty = true;
+  try { if (gl) l.lut.tex = uploadLut(lut); l.status = 'ready'; }
+  catch (e) { console.error(e); l.status = 'error'; toast('룩을 그래픽 처리 장치에 올리지 못했어요. 다시 시도해 주세요.'); }
+}
+
+/* ================= 필름 목록 UI ================= */
+const filmsEl = $('#films');
+function renderCats() {
+  $('#cats').innerHTML = '';
+  for (const [id, name] of CATS) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'cat'; b.textContent = name;
+    b.setAttribute('aria-pressed', String(state.cat === id));
+    b.addEventListener('click', () => { state.cat = id; renderCats(); renderFilms(); });
+    $('#cats').appendChild(b);
+  }
+}
+function renderFilms() {
+  filmsEl.innerHTML = '';
+  for (const l of looks.values()) {
+    if (state.cat !== 'all' && l.cat !== state.cat) continue;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'film'; b.dataset.id = l.id;
+    if (!l.canvas) { l.canvas = document.createElement('canvas'); l.canvas.width = 192; l.canvas.height = 128; l.thumbDirty = true; }
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = l.name;
+    const sub = document.createElement('span'); sub.className = 'sub';
+    b.append(l.canvas, nm, sub);
+    b.addEventListener('click', () => selectLook(l.id));
+    filmsEl.appendChild(b);
+  }
+  if (state.cat === 'all' || state.cat === 'import') {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'film add';
+    b.innerHTML = '<span class="addbox" aria-hidden="true">+</span><span class="nm">LUT 가져오기</span><span class="sub">.cube 또는 Hald PNG</span>';
+    b.addEventListener('click', () => $('#lutInput').click());
+    filmsEl.appendChild(b);
+  }
+  updateFilmStates(); scheduleThumbs();
+}
+function updateFilmStates() {
+  for (const b of $$('.film[data-id]', filmsEl)) {
+    const l = looks.get(b.dataset.id); if (!l) continue;
+    b.setAttribute('aria-pressed', String(l.id === state.lookId));
+    const sub = b.querySelector('.sub');
+    sub.textContent = l.status === 'error' ? '불러오기 실패' : l.status === 'loading' ? '불러오는 중' : l.kind === 'hald' ? l.maker : l.sub;
+    b.title = l.sub || '';
+  }
+  const ready = [...looks.values()].filter(l => l.kind === 'hald' && l.status === 'ready').length;
+  const failed = [...looks.values()].filter(x => x.kind === 'hald' && x.status === 'error').length;
+  $('#loadState').textContent = failed ? `필름 ${failed}개를 불러오지 못했어요` : ready < HALD.length ? `필름 불러오는 중 ${ready}/${HALD.length}` : '';
+  const l = looks.get(state.lookId), note = $('#filmNote');
+  note.innerHTML = '';
+  if (l) {
+    const tag = document.createElement('span'); tag.className = 'nowtag'; tag.textContent = '지금 적용';
+    const nm = document.createElement('span'); nm.className = 'nowname';
+    nm.textContent = l.kind === 'hald' ? `${l.maker} ${l.name} 시뮬레이션` : l.name;
+    const ds = document.createElement('span'); ds.className = 'nowdesc'; ds.textContent = l.sub || '';
+    note.append(tag, nm, ds);
+    // 적용 필름이 지금 분류에 안 보이면 눌러서 이동
+    note.disabled = state.cat === 'all' || state.cat === l.cat;
+  }
+}
+function selectLook(id) {
+  const l = looks.get(id); if (!l) return;
+  const prevLookId = state.lookId;
+  state.lookId = id; persist();
+  if (l.kind === 'param') {
+    if (l.id === 'o-draft') { state.draft = { ...PARAM_DEFAULT, ...l.params }; state.draftBase = l.base || '무보정'; syncLookControls(); }
+    else loadDraftFrom(l);
+  } else { state.draft = { ...PARAM_DEFAULT }; state.draftBase = '무보정'; syncLookControls(); }
+  if (l.recipe) loadRecipeFrom(l, prevLookId); else { rcUndo = null; rcShowUndo(); }   // 레시피가 아닌 룩으로 가면 레시피 되돌리기는 끝
+  ensureLook(l); updateFilmStates(); updateLookPanel(); updateRecipePanel(); requestRender(); drawChart();
+}
+
+/* ================= 조절 슬라이더 ================= */
+const sign = v => (v > 0 ? '+' : '') + v;
+// 마지막 글자의 받침을 보고 조사를 고름 (한글이 아니면 둘 다 표시)
+function josa(word, withB, withoutB) {
+  const s = (word || '').trim(), ch = s.slice(-1), c = ch.charCodeAt(0);
+  let has = null;
+  if (c >= 0xAC00 && c <= 0xD7A3) has = (c - 0xAC00) % 28 !== 0;
+  else if (/[0-9]/.test(ch)) has = '013678'.includes(ch);   // 영, 일, 삼, 육, 칠, 팔은 받침이 있음
+  if (has === null) return `${s} 룩${withB}`;                // 영문 이름은 '룩'을 붙여 읽기 쉽게
+  return s + (has ? withB : withoutB);
+}
+const CTL = {
+  adjust: [
+    { k: 'mix', label: '필름 강도', min: 0, max: 100, step: 1, fmt: v => v + '%', help: '고른 필름 색을 얼마나 입힐지 정해요.' },
+    { k: 'exposure', label: '노출', min: -2, max: 2, step: 0.05, fmt: v => sign(v.toFixed(2)) + ' EV', help: '+1 EV는 빛의 양 2배, -1 EV는 절반이에요.' },
+    { k: 'temp', label: '화이트 밸런스', min: -100, max: 100, step: 1, fmt: sign, help: '+는 사진을 따뜻하게(붉은 쪽), -는 차갑게(푸른 쪽) 만들어요. 빨간빛은 늘리고 파란빛은 줄이는(-는 반대) 단순한 방식이에요. 물리에서 말하는 색온도는 높을수록 빛이 푸르러서, 따뜻한 느낌의 빛은 색온도가 낮아요.' },
+    { k: 'tint', label: '색조', min: -100, max: 100, step: 1, fmt: sign, help: '-는 초록 쪽, +는 자홍(마젠타) 쪽으로 옮겨요.' },
+    { k: 'fade', label: '페이드', min: 0, max: 100, step: 1, fmt: v => v + '%', help: '검정을 들뜨게 하고 흰색을 살짝 낮춰 오래된 인화지처럼 만들어요.' }
+  ],
+  effects: [
+    { k: 'grain', label: '입자 양', min: 0, max: 100, step: 1, fmt: v => v + '%', help: '필름 입자처럼 무작위로 흩어진 알갱이를 얹어요.' },
+    { k: 'grainSize', label: '입자 크기', min: 0, max: 100, step: 1, fmt: v => v + '%', help: '입자 크기는 사진 긴 변을 기준으로 정해요. 미리보기는 저장한 사진을 화면 크기로 줄여 볼 때와 비슷하게 보여 줘요.' },
+    { k: 'halation', label: '할레이션', min: 0, max: 100, step: 1, fmt: v => v + '%', help: '아주 밝은 부분 둘레에 붉은 빛 번짐을 만들어요.' },
+    { k: 'bloom', label: '확산', min: 0, max: 100, step: 1, fmt: v => v + '%', help: '빛을 둘레로 퍼뜨려 사진을 부드럽게 해요. 렌즈 앞 확산 필터와 비슷해요.' },
+    { k: 'vignette', label: '비네팅', min: -100, max: 100, step: 1, fmt: sign, help: '+는 가장자리로 갈수록 어둡게 해요. 렌즈의 자연 비네팅처럼 cos⁴θ 법칙 모양을 따라요. -는 반대로 가장자리를 밝게 해요. 렌즈에서는 생기지 않고, 주변부 밝기를 지나치게 보정한 것과 같아요.' },
+    { k: 'clarity', label: '클래리티', min: -100, max: 100, step: 1, fmt: sign, help: '+는 둘레보다 밝은 곳을 더 밝게, 어두운 곳을 더 어둡게 해서 질감과 윤곽을 살려요. -는 반대로 부드럽고 뿌옇게 해요. 둘레 픽셀을 보고 계산해서 LUT에는 담기지 않아요.' },
+    { k: 'leak', label: '빛샘', min: 0, max: 100, step: 1, fmt: v => v + '%', help: '카메라 틈으로 빛이 새어 들어간 듯한 붉은 얼룩을 더해요.' }
+  ],
+  recipe: [
+    { k: 'hdr', label: 'HDR 톤 레벨', min: 0, max: 4, step: 1, fmt: v => String(v), help: '클수록 세밀한 명암 차이를 더 강조해요. 효과 탭의 클래리티로 계산해요.' },
+    { k: 'sat', label: '채도', min: -4, max: 4, step: 1, fmt: sign, help: '+는 색을 진하게, -는 옅게 해요.' },
+    { k: 'hue', label: '색상', min: -4, max: 4, step: 1, fmt: sign, help: '+는 색상환을 따라 모든 색을 같은 각도만큼(+4에서 약 12°) 돌려요. 빨강은 주황 쪽, 노랑은 연두 쪽으로 가고 파랑은 보라 쪽으로 가요. -는 그 반대예요. 펜탁스 커스텀 이미지 공식 설명과 같은 방향이에요.' },
+    { k: 'key', label: '하이/로우 키', min: -4, max: 4, step: 1, fmt: sign, help: '가장 밝은 곳과 가장 어두운 곳은 두고 중간 밝기만 올리거나(+) 내려요(-).' },
+    { k: 'con', label: '대비', min: -4, max: 4, step: 1, fmt: sign, help: '+는 밝은 곳과 어두운 곳의 차이를 키우고 -는 줄여요.' },
+    { k: 'conH', label: '대비(하이라이트)', min: -4, max: 4, step: 1, fmt: sign, help: '중간보다 밝은 부분의 밝기예요. +는 더 밝고 강하게, -는 부드럽게 눌러요.' },
+    { k: 'conS', label: '대비(섀도)', min: -4, max: 4, step: 1, fmt: sign, help: '중간보다 어두운 부분의 밝기예요. 기본 방향은 펜탁스 공식 설명을 따라 +가 밝게 들어 올리고 -가 더 어둡게 가라앉혀요. 후지필름 카메라의 섀도 톤과는 방향이 반대예요. 아래 방향 설정에서 뒤집을 수 있어요.' },
+    { k: 'clarity', label: '클래리티', min: -4, max: 4, step: 1, fmt: sign, help: '+는 질감과 윤곽을 또렷하게, -는 부드럽고 뿌옇게 해요. 효과 탭의 클래리티를 바꿔요.' },
+    { k: 'shading', label: '셰이딩', min: -4, max: 4, step: 1, fmt: sign, help: '기본 방향은 -가 가장자리를 어둡게, +가 밝게 해요. 출처마다 설명이 엇갈려서 더 많은 출처를 따랐고, 아래 방향 설정에서 뒤집을 수 있어요. 효과 탭의 비네팅을 바꿔요.' },
+    { k: 'toning', label: '토닝', min: -4, max: 4, step: 1, fmt: sign, help: '기본 이미지마다 뜻이 달라요. 흑백 계열과 블리치 바이패스풍, 레트로풍, HDR풍에서는 +가 따뜻하게, -가 차갑게 물들여요. 시네마(노랑)풍은 밝은 부분의 노란빛을 더하고, 시네마(초록)풍은 +면 밝은 부분에 붉은빛을, -면 그림자에 초록빛을 더해요. 세피아나 보라 같은 색은 아래 토닝 색에서 고를 수 있어요.' }
+  ],
+  recipeWb: [
+    { k: 'wbA', label: 'A-B 보정', min: -14, max: 14, step: 1, fmt: v => rcFmtA(v), help: 'A(앰버)는 따뜻하게, B(파랑)는 차갑게 해요. 한 칸을 5미레드로 잡았어요. 미레드는 100만을 색온도(K)로 나눈 값이에요. 리코가 한 칸의 크기를 공개하지 않아서 캐논과 니콘 설명서의 값을 빌린 추측이에요.' },
+    { k: 'wbG', label: 'G-M 보정', min: -14, max: 14, step: 1, fmt: v => rcFmtG(v), help: 'G는 초록 쪽, M은 자홍(마젠타) 쪽으로 옮겨요. 한 칸을 A-B 한 칸과 같은 색 거리로 잡았어요(추측).' }
+  ],
+  recipeEv: [
+    { k: 'ev', label: '노출 보정', min: -2, max: 2, step: 0.1, fmt: v => sign(v.toFixed(1)) + ' EV', help: '카메라 노출 보정은 찍을 때 정하는 값이라, 이미 찍힌 사진에서는 밝기를 바꾸는 것으로 흉내 내요.' }
+  ],
+  look: [
+    { k: 'contrast', label: '대비', min: -1, max: 1, step: 0.01, fmt: v => sign(Math.round(v * 100)) },
+    { k: 'fade', label: '룩 페이드', min: 0, max: 1, step: 0.01, fmt: v => Math.round(v * 100) + '%' },
+    { k: 'sat', label: '채도', min: -1, max: 1, step: 0.01, fmt: v => sign(Math.round(v * 100)) },
+    { k: 'warmth', label: '따뜻함', min: -1, max: 1, step: 0.01, fmt: v => sign(Math.round(v * 100)) },
+    { k: 'cross', label: '크로스오버', min: -1, max: 1, step: 0.01, fmt: v => sign(Math.round(v * 100)), help: '+면 그림자는 푸르고 밝은 부분은 붉어져요. 채널마다 대비를 다르게 주는 방식이에요.' },
+    { k: 'green', label: '초록 옮기기', min: -1, max: 1, step: 0.01, fmt: v => sign(Math.round(v * 100)), help: '+는 초록을 청록 쪽, -는 노랑 쪽으로 옮겨요.' },
+    { k: 'shHue', label: '그림자 색상', min: 0, max: 359, step: 1, fmt: v => v + '°', hue: true },
+    { k: 'shAmt', label: '그림자 색 양', min: 0, max: 1, step: 0.01, fmt: v => Math.round(v * 100) + '%' },
+    { k: 'hiHue', label: '밝은 부분 색상', min: 0, max: 359, step: 1, fmt: v => v + '°', hue: true },
+    { k: 'hiAmt', label: '밝은 부분 색 양', min: 0, max: 1, step: 0.01, fmt: v => Math.round(v * 100) + '%' }
+  ]
+};
+function hueTrack() {
+  const stops = [];
+  for (let i = 0; i <= 12; i++) {
+    const h = i * 30 * D2R, o = oklabToLin(0.72, 0.12 * Math.cos(h), 0.12 * Math.sin(h));
+    stops.push(`rgb(${o.map(v => Math.round(toSrgb(v) * 255)).join(',')}) ${(i / 12 * 100).toFixed(1)}%`);
+  }
+  return `linear-gradient(90deg, ${stops.join(', ')})`;
+}
+const ctlEls = {};
+function buildControls(group, containerId, getObj, onChange) {
+  const box = $('#' + containerId); box.innerHTML = '';
+  for (const c of CTL[group]) {
+    const id = `c-${group}-${c.k}`;
+    const wrap = document.createElement('div'); wrap.className = 'ctl';
+    const lab = document.createElement('label'); lab.htmlFor = id; lab.textContent = c.label;
+    const out = document.createElement('output'); out.htmlFor = id;
+    const inp = document.createElement('input'); inp.type = 'range'; inp.id = id; inp.min = c.min; inp.max = c.max; inp.step = c.step;
+    if (c.hue) { inp.style.setProperty('--track', hueTrack()); inp.style.setProperty('--th', '8px'); }
+    wrap.append(lab, out, inp);
+    if (c.help) { const p = document.createElement('p'); p.className = 'help'; p.id = id + '-help'; p.textContent = c.help; wrap.appendChild(p); inp.setAttribute('aria-describedby', p.id); }
+    inp.addEventListener('input', () => { const v = +inp.value; getObj()[c.k] = v; out.textContent = c.fmt(v); inp.setAttribute('aria-valuetext', c.fmt(v)); onChange(c.k); });
+    ctlEls[id] = { inp, out, c };
+    box.appendChild(wrap);
+  }
+}
+function syncControls(group, obj) {
+  for (const c of CTL[group]) { const e = ctlEls[`c-${group}-${c.k}`]; if (!e) continue; e.inp.value = obj[c.k]; e.out.textContent = c.fmt(+obj[c.k]); e.inp.setAttribute('aria-valuetext', c.fmt(+obj[c.k])); }
+}
+
+/* ================= 룩 만들기 ================= */
+let draftTimer = 0;
+function loadDraftFrom(l) { state.draft = { ...PARAM_DEFAULT, ...l.params }; state.draftBase = l.name; syncLookControls(); }
+function syncLookControls() {
+  if (!state.draft) state.draft = { ...PARAM_DEFAULT };
+  syncControls('look', state.draft);
+  $('#lkMono').checked = !!state.draft.mono;
+  const f = $(`input[name="lkFilter"][value="${state.draft.filter}"]`); if (f) f.checked = true;
+}
+function updateLookPanel() {
+  const l = looks.get(state.lookId);
+  const editable = l && l.kind === 'param';
+  const hasDraft = looks.has('o-draft');
+  $('#lookBase').textContent = editable
+    ? (l.id === 'o-draft' ? `편집 중인 룩이에요. ${state.draftBase || '무보정'}에서 시작했어요. 마음에 들면 내 룩으로 저장하세요.`
+      : `${josa(l.name, '을', '를')} 바탕으로 고쳐요. ` + (hasDraft ? '값을 바꾸면 지금 있는 편집 중 룩을 덮어써요. 전에 고치던 값을 남기려면 먼저 내 룩으로 저장하세요.' : '값을 바꾸면 편집 중 룩이 새로 생겨요.'))
+    : '필름 시뮬레이션과 가져온 LUT은 고칠 수 없어요. 아래 값을 바꾸면 무보정에서 시작하는 새 룩이 만들어지고, 그 룩을 저장하거나 내보낼 수 있어요.';
+  $('#lookBase').classList.toggle('warn', !editable);
+  const draftOk = editable;
+  $('#btnHald').disabled = !draftOk; $('#btnCube').disabled = !draftOk; $('#btnSaveLook').disabled = !draftOk;
+}
+function onDraftChange() {
+  let d = looks.get('o-draft');
+  const cur = looks.get(state.lookId);
+  if (state.lookId !== 'o-draft') {
+    if (!cur || cur.kind !== 'param') { const keep = { ...state.draft }; state.draft = { ...PARAM_DEFAULT, ...keep }; state.draftBase = '무보정'; }
+    else state.draftBase = cur.name;
+  }
+  if (!d) {
+    addLook({ id: 'o-draft', name: '편집 중', cat: 'orig', sub: '룩 만들기에서 고치는 중', kind: 'param', params: { ...state.draft } });
+    d = looks.get('o-draft');
+    const m = new Map([['o-draft', d], ...[...looks].filter(([k]) => k !== 'o-draft')]); looks.clear(); m.forEach((v, k) => looks.set(k, v));
+    renderFilms();
+  }
+  d.params = { ...state.draft }; d.base = state.draftBase;
+  state.lookId = 'o-draft'; persist();
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => { replaceLut(d, buildParamLut(d.params)); updateFilmStates(); updateLookPanel(); scheduleThumbs(); requestRender(); drawChart(); }, 16);
+}
+
+/* ================= 레시피 ================= */
+let rc = { ...RECIPE_DEFAULT, ...(store.get('recipe', {})) };
+if (!RC_BASES[rc.base]) rc.base = 'standard';
+let rcTimer = 0, rcUndo = null;
+let rcPrev = { ...rc };   // 마지막으로 확정된 레시피(칸을 바꾸기 직전 값). 되돌리기는 이 값을 남김
+let rcEvApplied = +store.get('rcEvApplied', 0) || 0;   // 조절 탭 노출에 레시피 노출 보정이 더한 양(사용자가 직접 바꾼 몫은 남김)
+function rcFmtA(v) { return v > 0 ? 'A' + v : v < 0 ? 'B' + (-v) : '0'; }
+function rcFmtG(v) { return v > 0 ? 'G' + v : v < 0 ? 'M' + (-v) : '0'; }
+const RC_FX_KO = { grain: '입자 양', grainSize: '입자 크기', vignette: '비네팅', clarity: '클래리티', halation: '할레이션', bloom: '확산', leak: '빛샘', exposure: '노출' };
+// 여러 값을 한꺼번에 바꾸기 전에 지금 상태를 남겨 둠(레시피 탭의 되돌리기)
+function rcSnapshot(label) {
+  const d = looks.get('r-draft');
+  rcUndo = { label, rc: { ...rcPrev }, effects: { ...state.effects }, adjust: { ...state.adjust }, lookId: state.lookId, evApplied: rcEvApplied,
+    draft: d ? { params: d.params, recipe: d.recipe } : null };
+}
+function rcShowUndo(extra) {
+  $('#rcUndoRow').hidden = !rcUndo;
+  $('#rcUndoNote').textContent = rcUndo ? `${rcUndo.label}으로 돌려요.` + (extra ? ' ' + extra : '') : '';
+}
+function rcUndoNow() {
+  const u = rcUndo; if (!u) return; rcUndo = null;
+  rc = { ...u.rc }; store.set('recipe', rc);
+  rcEvApplied = u.evApplied; store.set('rcEvApplied', rcEvApplied);
+  Object.assign(state.effects, u.effects); Object.assign(state.adjust, u.adjust);
+  syncControls('effects', state.effects); syncControls('adjust', state.adjust);
+  const d = looks.get('r-draft');
+  if (d && u.draft) { d.recipe = u.draft.recipe; d.params = recipeToParams(d.recipe); replaceLut(d, buildParamLut(d.params)); }   // 방향 설정이 바뀌었을 수 있어 다시 계산
+  if (looks.has(u.lookId)) state.lookId = u.lookId;
+  const l = looks.get(state.lookId);
+  if (l && l.id === 'o-draft') { state.draft = { ...PARAM_DEFAULT, ...l.params }; state.draftBase = l.base || '무보정'; syncLookControls(); }
+  else if (l && l.kind === 'param') loadDraftFrom(l); else { state.draft = { ...PARAM_DEFAULT }; state.draftBase = '무보정'; syncLookControls(); }
+  if (l) ensureLook(l);
+  persist(); syncRecipeControls(); updateFilmStates(); updateLookPanel(); scheduleThumbs(); requestRender(); drawChart(); rcShowUndo();
+  toast('되돌렸어요.');
+}
+// 레시피 효과(셰이딩, 클래리티, 그레인, 노출)를 효과 탭과 조절 탭에 반영하고, 바뀐 칸 이름을 돌려줌
+function applyRecipeFx(R, keys) {
+  const all = keys === 'all', has = k => all || keys.includes(k), fx = recipeToFx(R);
+  const before = { ...state.effects, exposure: state.adjust.exposure };
+  if (has('grain') || has('base')) { state.effects.grain = fx.grain; state.effects.grainSize = fx.grainSize; }
+  if (has('shading') || has('base')) state.effects.vignette = fx.vignette;
+  if (has('clarity') || has('hdr') || has('base')) state.effects.clarity = fx.clarity;
+  if (has('ev') || has('useEv')) {   // 레시피가 전에 더한 노출을 빼고 새 값을 더함. 끄면 레시피 몫만 뺌
+    const add = R.useEv === false ? 0 : fx.exposure, own = state.adjust.exposure - rcEvApplied;
+    state.adjust.exposure = clamp(Math.round((own + add) * 100) / 100, -2, 2);
+    rcEvApplied = Math.round((state.adjust.exposure - own) * 100) / 100;   // ±2에 걸리면 실제로 더한 만큼만 기억
+    store.set('rcEvApplied', rcEvApplied);
+  }
+  syncControls('effects', state.effects); syncControls('adjust', state.adjust); persist();
+  const after = { ...state.effects, exposure: state.adjust.exposure };
+  return Object.keys(RC_FX_KO).filter(k => Math.abs((before[k] || 0) - (after[k] || 0)) > 1e-9).map(k => RC_FX_KO[k]);
+}
+function rcFxToast(changed, lead) {
+  rcShowUndo(changed.length ? `바꾼 값: ${changed.join(', ')}.` : '');
+  if (!changed.length && !lead) return;
+  const msg = (lead ? lead + ' ' : '') + (changed.length ? `레시피에 맞춰 ${changed.join(', ')} 값을 바꿨어요. 레시피 탭의 되돌리기로 돌릴 수 있어요.` : '');
+  toast(msg.trim());
+}
+function syncRecipeControls() {
+  rcPrev = { ...rc };
+  $('#rcBase').value = rc.base;
+  syncControls('recipe', rc); syncControls('recipeWb', rc); syncControls('recipeEv', rc);
+  $('#rcFilter').value = rc.filter; $('#rcToneColor').value = rc.toneColor || '';
+  for (const [name, v] of [['rcGrain', rc.grain], ['rcGrainSize', rc.grainSize], ['rcCross', rc.cross]]) { const e = $(`input[name="${name}"][value="${v}"]`); if (e) e.checked = true; }
+  $('#rcWb').value = rc.wb; $('#rcKelvin').value = rc.kelvin; $('#rcUseEv').checked = rc.useEv !== false;
+  updateRecipePanel();
+}
+function updateRecipePanel() {
+  const B = RC_BASES[rc.base] || RC_BASES.standard;
+  const mono = !!(B.p && B.p.mono) || (rc.toneColor === 'bw' && !!B.tone);
+  $('#rcBaseNote').textContent = B.desc;
+  $('#rcCrossBox').hidden = rc.base !== 'cross';
+  $('#rcFilterBox').hidden = $('#rcFilterNote').hidden = !(B.p && B.p.mono);
+  $('#rcToneColorBox').hidden = B.tone !== 'mono';
+  $('#rcToneBw').hidden = $('#rcToneBw').disabled = rc.base !== 'hdr';
+  $('#rcGrainSizeBox').hidden = !rc.grain;
+  $('#rcKelvinBox').hidden = rc.wb !== 'kelvin';
+  // 기본 이미지에 없는 칸은 숨김(흑백에서는 채도와 색상을 쓰지 않음)
+  const show = (k, on) => { const e = ctlEls[`c-recipe-${k}`]; if (e) e.inp.closest('.ctl').hidden = !on; };
+  show('sat', !mono); show('hue', !mono); show('hdr', rc.base === 'hdr'); show('toning', !!B.tone && rc.toneColor !== 'bw');
+  $('#rcWbNote').textContent = RC_WB_NOTE[rc.wb] || '';
+  const l = looks.get(state.lookId), hasDraft = looks.has('r-draft');
+  const keep = "남기려면 먼저 '레시피 편집 중' 룩을 골라 내 레시피로 저장하세요.";
+  $('#rcStatus').textContent = l && l.id === 'r-draft' ? "바꾼 값은 '레시피 편집 중' 룩에 바로 반영돼요."
+    : (l && l.recipe ? `${josa(l.name, '을', '를')} 불러왔어요. ` : '지금 고른 룩은 레시피가 아니에요. ')
+      + (hasDraft ? `값을 바꾸거나 글을 읽어 오면 지금 있는 '레시피 편집 중' 룩을 덮어써요. ${keep}` : "값을 바꾸거나 글을 읽어 오면 '레시피 편집 중' 룩이 생겨요.");
+}
+// 레시피 값이 바뀌면 '레시피 편집 중' 룩을 만들거나 고침. opt.fx가 false면 효과 탭은 건드리지 않음
+function onRecipeChange(key, opt = {}) {
+  store.set('recipe', rc);
+  const first = state.lookId !== 'r-draft';
+  if (first && !opt.noSnapshot) rcSnapshot('레시피 편집을 시작하기 전');
+  let d = looks.get('r-draft');
+  const params = recipeToParams(rc);
+  if (!d) {
+    addLook({ id: 'r-draft', name: '레시피 편집 중', cat: 'recipe', sub: '레시피 탭에서 고치는 중', kind: 'param', params, recipe: { ...rc } });
+    d = looks.get('r-draft');
+    const m = new Map([['r-draft', d], ...[...looks].filter(([k]) => k !== 'r-draft')]); looks.clear(); m.forEach((v, k) => looks.set(k, v));
+    renderFilms();
+  }
+  d.params = params; d.recipe = { ...rc };
+  state.lookId = 'r-draft'; persist();
+  state.draft = { ...PARAM_DEFAULT, ...params }; state.draftBase = '레시피 편집 중'; syncLookControls();
+  let changed = [];
+  if (opt.fx !== false) changed = applyRecipeFx(rc, first ? 'all' : [key]);
+  if (first && !opt.quiet) rcFxToast(changed);
+  updateRecipePanel();
+  clearTimeout(rcTimer);
+  rcTimer = setTimeout(() => { replaceLut(d, buildParamLut(d.params)); updateFilmStates(); updateLookPanel(); updateRecipePanel(); scheduleThumbs(); requestRender(); drawChart(); }, 16);
+  rcPrev = { ...rc };
+  return changed;
+}
+// 레시피 룩을 고르면 그 레시피를 레시피 탭에 불러오고 효과도 맞춤
+function loadRecipeFrom(l, prevLookId) {
+  rcSnapshot(`${l.name} 고르기 전`);
+  if (prevLookId && looks.has(prevLookId)) rcUndo.lookId = prevLookId;
+  rc = { ...RECIPE_DEFAULT, ...l.recipe, useEv: rc.useEv }; store.set('recipe', rc);
+  syncRecipeControls();
+  rcFxToast(applyRecipeFx(rc, 'all'));
+}
+function parseRecipeText() {
+  const txt = $('#rcText').value;
+  if (!txt.trim()) { $('#rcReport').textContent = '붙여 넣은 글이 없어요.'; return; }
+  const { recipe, found, skipped, unread } = parseRecipe(txt, rcDefaults);
+  if (!found.length) { $('#rcReport').textContent = '알아볼 수 있는 레시피 항목을 찾지 못했어요. "채도: +2"처럼 항목 이름과 값을 함께 적어 주세요.'; return; }
+  rcSnapshot('글을 읽어 오기 전');
+  rc = { ...recipe, useEv: rc.useEv };
+  syncRecipeControls();
+  onRecipeChange('base', { fx: false, noSnapshot: true });
+  rcFxToast(applyRecipeFx(rc, 'all'));
+  const names = found.map(k => RC_LABEL_KO[k] || k);
+  const parts = [`${names.length}개 항목을 읽었어요: ${names.join(', ')}.`];
+  if (!found.includes('base')) parts.push('기본 이미지를 알아보지 못해 표준으로 두었어요.');
+  if (unread.length) parts.push(`읽지 못한 부분: ${unread.slice(0, 5).map(s => `'${s.replace(/[.,;:\s]+$/, '')}'`).join(', ')}${unread.length > 5 ? ' 외 ' + (unread.length - 5) + '개' : ''}.`);
+  if (skipped.length) parts.push(`흉내 내지 않는 항목(${skipped.join(', ')})은 넘어갔어요.`);
+  parts.push('적히지 않은 항목은 그 기본 이미지의 처음 값으로 두었어요.');
+  $('#rcReport').textContent = parts.join(' ');
+}
+function saveMyRecipe() {
+  const name = ($('#rcName').value || '').trim() || '내 레시피';
+  const id = 'myr-' + Date.now(), recipe = { ...rc };
+  addLook({ id, name, cat: 'recipe', sub: '내가 만든 레시피', kind: 'param', params: recipeToParams(recipe), recipe, mineRecipe: true });
+  const mine = [...looks.values()].filter(l => l.mineRecipe).map(l => ({ id: l.id, name: l.name, recipe: l.recipe }));
+  store.set('myRecipes', mine);
+  $('#rcName').value = `내 레시피 ${mine.length + 1}`;
+  // 레시피를 보고 있었으면 효과는 그대로 두고 룩만 바꿈. 다른 필름을 보고 있었으면 레시피 효과도 맞춤
+  const prev = looks.get(state.lookId), fromRecipe = !!(prev && prev.recipe);
+  if (!fromRecipe) rcSnapshot('내 레시피로 저장하기 전');
+  state.cat = 'recipe'; state.lookId = id; persist(); renderCats(); renderFilms();
+  if (!fromRecipe) rcFxToast(applyRecipeFx(rc, 'all'));
+  const l = looks.get(id); loadDraftFrom(l); ensureLook(l);
+  updateFilmStates(); updateLookPanel(); updateRecipePanel(); requestRender(); drawChart();
+  toast(`${josa(name, '을', '를')} 저장했어요. 이 기기에만 남아요.`);
+}
+async function copyRecipeText() {
+  const text = recipeToText(rc);
+  try { await navigator.clipboard.writeText(text); toast('레시피 글을 복사했어요.'); }
+  catch { showSheet('레시피 글', '바로 복사하지 못했어요. 아래 글을 선택해 복사하거나 내용 복사를 눌러 주세요.', { text }); }
+}
+// 방향 설정을 바꾸면 레시피 룩을 모두 다시 계산함
+function rebuildRecipeLooks(key) {
+  for (const l of looks.values()) if (l.recipe) { l.params = recipeToParams(l.recipe); if (l.status === 'ready') replaceLut(l, buildParamLut(l.params)); }
+  const cur = looks.get(state.lookId);
+  if (cur && cur.recipe) { state.draft = { ...PARAM_DEFAULT, ...cur.params }; syncLookControls(); if (key === 'shadingFlip') applyRecipeFx(rc, ['shading']); }
+  updateFilmStates(); scheduleThumbs(); requestRender(); drawChart();
+}
+function bindRecipeUI() {
+  const bs = $('#rcBase');
+  for (const [id, B] of Object.entries(RC_BASES)) { const o = document.createElement('option'); o.value = id; o.textContent = B.name; bs.appendChild(o); }
+  buildControls('recipe', 'ctlRecipe', () => rc, onRecipeChange);
+  buildControls('recipeWb', 'ctlRecipeWb', () => rc, onRecipeChange);
+  buildControls('recipeEv', 'ctlRecipeEv', () => rc, onRecipeChange);
+  // 카메라처럼 기본 이미지를 바꾸면 그 이미지의 처음 값으로 돌아감. 화이트 밸런스와 노출 보정은 그대로 둠
+  bs.addEventListener('change', () => {
+    const was = RC_BASES[rc.base] ? RC_BASES[rc.base].name : '';
+    rcSnapshot(`${was}에서 바꾸기 전`);
+    rc = { ...rc, ...rcDefaults(bs.value), base: bs.value };
+    syncRecipeControls();
+    const changed = onRecipeChange('base', { noSnapshot: true, quiet: true });
+    const first = (RC_BASES[bs.value].p || {}).mono ? '하이/로우 키' : '채도';
+    rcFxToast(changed, `기본 이미지를 바꿔서 ${first}부터 그레인 효과까지 그 이미지의 처음 값으로 돌렸어요.`);
+  });
+  $('#rcFilter').addEventListener('change', e => { rc.filter = e.target.value; onRecipeChange('filter'); });
+  $('#rcToneColor').addEventListener('change', e => {
+    rc.toneColor = e.target.value;
+    if (rc.toneColor === 'bw') rc.toning = 0;   // 흑백은 물들이지 않음
+    else if (rc.toneColor && !rc.toning) rc.toning = 3;
+    syncControls('recipe', rc); onRecipeChange('toning');
+  });
+  $$('input[name="rcGrain"]').forEach(r => r.addEventListener('change', () => { rc.grain = +r.value; onRecipeChange('grain'); }));
+  $$('input[name="rcGrainSize"]').forEach(r => r.addEventListener('change', () => { rc.grainSize = +r.value; onRecipeChange('grain'); }));
+  $$('input[name="rcCross"]').forEach(r => r.addEventListener('change', () => { rc.cross = +r.value; onRecipeChange('cross'); }));
+  $('#rcWb').addEventListener('change', e => { rc.wb = e.target.value; onRecipeChange('wb'); });
+  $('#rcKelvin').addEventListener('change', e => { const v = Math.round(clamp(+e.target.value || 5200, 2500, 10000) / 100) * 100; rc.kelvin = v; e.target.value = v; onRecipeChange('wb'); });
+  $('#rcUseEv').addEventListener('change', e => { rc.useEv = e.target.checked; onRecipeChange('useEv'); });
+  for (const [id, key] of [['#rcShadingFlip', 'shadingFlip'], ['#rcShadowFlip', 'shadowFlip']]) {
+    $(id).checked = !!RC_OPT[key];
+    $(id).addEventListener('change', e => { RC_OPT[key] = e.target.checked; store.set('rcOpt', { shadingFlip: RC_OPT.shadingFlip, shadowFlip: RC_OPT.shadowFlip }); rebuildRecipeLooks(key); });
+  }
+  // 휴대폰에서 글을 넣는 동안 위쪽 사진을 줄임. 포커스가 빠진 뒤 조금 기다렸다 되돌려서, 버튼을 누르는 순간 화면이 밀려 누른 자리가 바뀌지 않게 함
+  let typingTimer = 0;
+  $('#rcText').addEventListener('focus', () => { clearTimeout(typingTimer); document.body.classList.add('typing'); });
+  $('#rcText').addEventListener('blur', () => { clearTimeout(typingTimer); typingTimer = setTimeout(() => document.body.classList.remove('typing'), 400); });
+  $('#btnRcParse').addEventListener('click', parseRecipeText);
+  $('#btnRcClear').addEventListener('click', () => { $('#rcText').value = ''; $('#rcReport').textContent = ''; $('#rcText').focus(); });
+  $('#btnRcSave').addEventListener('click', saveMyRecipe);
+  $('#btnRcCopy').addEventListener('click', copyRecipeText);
+  $('#btnRcUndo').addEventListener('click', rcUndoNow);
+  $('#btnRcReset').addEventListener('click', () => {
+    rcSnapshot('처음 값으로 돌리기 전');
+    rc = { ...RECIPE_DEFAULT, ...rcDefaults(rc.base), base: rc.base, useEv: rc.useEv };
+    syncRecipeControls();
+    rcFxToast(onRecipeChange('base', { noSnapshot: true, quiet: true }), '기본 이미지는 두고 나머지를 처음 값으로 돌렸어요.');
+  });
+  $('#rcName').value = `내 레시피 ${[...looks.values()].filter(l => l.mineRecipe).length + 1}`;
+  syncRecipeControls();
+}
+
+/* ================= 회색 응답 그래프 ================= */
+function lutAt(lut, i, N) {
+  // 대각선 격자점(i,i,i)의 출력 (0~1)
+  const idx = (i + i * N + i * N * N) * 3, d = lut.data, f = lut.isFloat ? 1 : 1 / 255;
+  return [d[idx] * f, d[idx + 1] * f, d[idx + 2] * f];
+}
+function drawChart() {
+  const cv = $('#chart'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const css = getComputedStyle(document.documentElement);
+  const col = n => css.getPropertyValue(n).trim();
+  ctx.clearRect(0, 0, W, H);
+  const pl = 52, pr = 30, pt = 14, pb = 40, gw = W - pl - pr, gh = H - pt - pb;
+  ctx.strokeStyle = col('--line'); ctx.lineWidth = 1; ctx.fillStyle = col('--muted');
+  ctx.font = `22px ${col('--font-mono')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const v of [0, 64, 128, 192, 255]) {
+    const x = pl + gw * v / 255, y = pt + gh - gh * v / 255;
+    ctx.beginPath(); ctx.moveTo(x, pt); ctx.lineTo(x, pt + gh); ctx.moveTo(pl, y); ctx.lineTo(pl + gw, y); ctx.stroke();
+    ctx.fillText(String(v), x, pt + gh + 8);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(String(v), pl - 8, y); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  }
+  ctx.setLineDash([6, 6]); ctx.strokeStyle = col('--muted'); ctx.beginPath(); ctx.moveTo(pl, pt + gh); ctx.lineTo(pl + gw, pt); ctx.stroke(); ctx.setLineDash([]);
+  const l = looks.get(state.lookId);
+  $('#chartLook').textContent = l ? (l.status === 'ready' ? l.name : l.status === 'error' ? '불러오지 못함' : '불러오는 중') : '';
+  if (!l || l.status !== 'ready') return;
+  const lut = l.lut, N = lut.N, mix = state.adjust.mix / 100, fade = state.adjust.fade / 100;
+  const pts = [];
+  for (let i = 0; i < N; i++) {
+    const x = i / (N - 1), o = lutAt(lut, i, N);
+    pts.push(o.map(v => { let c = x + (clamp(v, 0, 1) - x) * mix; c = c + (0.075 + 0.9 * c - c) * fade; return c; }));
+  }
+  const line = (ch, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.beginPath();
+    pts.forEach((p, i) => { const X = pl + gw * i / (N - 1), Y = pt + gh - gh * p[ch]; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+    ctx.stroke();
+  };
+  if (lut.mono) line(0, col('--fg'));
+  else { line(0, col('--ch-r')); line(1, col('--ch-g')); line(2, col('--ch-b')); }
+}
+
+/* ================= 저장 ================= */
+let downloadsP = null;
+function getDownloads() {
+  if (!downloadsP) downloadsP = (async () => { try { return window.claude && typeof window.claude.use === 'function' ? await window.claude.use('downloads') : null; } catch { return null; } })();
+  return downloadsP;
+}
+let sheetOpener = null;
+function closeSheet() {
+  $('#sheet').hidden = true; $('.app').inert = false;
+  const t = sheetOpener && document.contains(sheetOpener) && !sheetOpener.disabled ? sheetOpener : $('#btnSave');
+  t.focus();
+}
+function showSheet(title, text, opts = {}) {
+  sheetOpener = opts.opener || document.activeElement;
+  $('#sheetTitle').textContent = title; $('#sheetText').textContent = text;
+  const im = $('#sheetImg'), ta = $('#sheetTextarea'), cp = $('#sheetCopy');
+  if (im.dataset.url) { URL.revokeObjectURL(im.dataset.url); delete im.dataset.url; }
+  im.hidden = !opts.blob; ta.hidden = !opts.text; cp.hidden = !opts.text;
+  if (opts.blob) { const u = URL.createObjectURL(opts.blob); im.src = u; im.dataset.url = u; }
+  if (opts.text) ta.value = opts.text;
+  $('.app').inert = true; $('#sheet').hidden = false; $('#sheetClose').focus();
+}
+async function offerFile(filename, blob, fallback) {
+  const dl = await getDownloads();
+  if (dl) {
+    try { const r = await dl.save({ filename, data: blob }); if (!r || r.status === 'saved') toast('저장했어요.'); return true; }
+    catch (e) {
+      const code = e && e.code;
+      if (code === 'declined') { toast('저장을 취소했어요.'); return false; }
+      if (code === 'rate_limited') { toast('지금은 저장 창을 열 수 없어요. 열려 있는 저장 창이 있으면 닫고, 잠시 뒤 다시 눌러 주세요.'); return false; }
+      if (code === 'too_large') { toast('파일이 너무 커요. 마감 탭에서 저장 크기를 줄여 주세요.'); return false; }
+      if (code === 'failed') { toast('저장하지 못했어요. 저장 공간이 넉넉한지 확인한 뒤 다시 해 주세요.'); return false; }
+    }
+  }
+  if (!window.claude) {   // claude.ai 밖의 일반 브라우저에서 연 경우: 링크로 바로 내려받기
+    const u = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+    toast('저장했어요.'); return true;
+  }
+  fallback();
+  return false;
+}
+let exporting = false;
+async function exportPhoto() {
+  if (exporting || !gl || !P || !img.full) return;
+  const cur = looks.get(state.lookId);
+  if (cur && cur.status !== 'ready') { toast(cur.status === 'error' ? '필름 색을 불러오지 못했어요. 필름을 다시 누른 뒤 저장해 주세요.' : '필름 색을 불러오는 중이에요. 잠시 뒤 다시 저장해 주세요.'); return; }
+  exporting = true; $('#btnSave').disabled = true; toast('사진을 만드는 중이에요.');
+  let fullTex = null;
+  try {
+    await new Promise(r => setTimeout(r, 30));
+    const lay = layoutFor(img.w, img.h, state.finish.frame);
+    let k = state.finish.saveSize === 'web' ? Math.min(1, 2048 / Math.max(lay.W, lay.H)) : 1;
+    const lim = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+    k = Math.min(k, lim / Math.max(img.w, img.h));
+    k = Math.min(k, Math.sqrt(MAX_PIXELS / (lay.W * lay.H)));   // 테두리까지 합친 크기를 1,600만 화소 이하로 (iOS 캔버스 한도)
+    // 사진이 GPU 텍스처 한도보다 크면 먼저 한도에 맞게 줄여서 올림
+    const texSrc = Math.max(img.w, img.h) > lim ? fitCanvas(img.full, img.w, img.h, lim) : img.full;
+    while (gl.getError() !== gl.NO_ERROR) { /* 이전 오류 비우기 */ }
+    fullTex = uploadPhoto(texSrc, true);
+    if (gl.getError() !== gl.NO_ERROR) throw new Error('upload');
+    let out = null;
+    for (let tries = 0; tries < 4 && !out; tries++) {
+      const iw = Math.max(1, Math.round(img.w * k)), ih = Math.max(1, Math.round(img.h * k));
+      try {
+        renderGL(fullTex, iw, ih, renderParams({ bypass: false }));
+        out = document.createElement('canvas'); out.width = Math.round(lay.W * k); out.height = Math.round(lay.H * k);
+        const octx = out.getContext('2d');
+        if (!octx) throw new Error('drawing-buffer');
+        drawComposite(octx, lay, k, iw, ih, glCanvas, true);
+      } catch (e) { if (e.message !== 'drawing-buffer') throw e; out = null; k *= 0.7; }
+    }
+    if (!out) throw new Error('export-size');
+    const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', 0.92));
+    out.width = out.height = 0;                    // 캔버스 메모리 바로 돌려주기
+    gl.deleteTexture(fullTex); fullTex = null;    // 저장 창이 떠 있는 동안 GPU 메모리를 잡지 않게
+    if (!blob) throw new Error('blob');
+    const d = (state.date || isoDate(new Date())).replace(/-/g, '');
+    const ok = await offerFile(`36cut_${d}_${String(state.frameNo).padStart(2, '0')}.jpg`, blob,
+      () => showSheet('사진 저장', '이 화면에서는 바로 내려받기를 할 수 없어요. 아래 사진을 길게 누르거나 오른쪽 클릭해서 저장해 주세요.', { blob, opener: $('#btnSave') }));
+    if (ok) { state.frameNo++; store.set('frameNo', state.frameNo); }
+  } catch (e) {
+    console.error(e); toast('사진을 만들지 못했어요. 저장 크기를 긴 변 2048px로 바꿔 다시 해 보세요.');
+  } finally {
+    if (fullTex) gl.deleteTexture(fullTex);
+    exporting = false; $('#btnSave').disabled = false; requestRender();
+  }
+}
+// CRC32와 압축하지 않는 zip 만들기 (.cube 파일을 담는 용도)
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(name, data) {
+  const enc = new TextEncoder(), fn = enc.encode(name), crc = crc32(data), now = new Date();
+  const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const lh = new DataView(new ArrayBuffer(30)), ch = new DataView(new ArrayBuffer(46)), eo = new DataView(new ArrayBuffer(22));
+  [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, time, 2], [12, date, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, fn.length, 2], [28, 0, 2]]
+    .forEach(([o, v, s]) => s === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true));
+  [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, time, 2], [14, date, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, fn.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, 0, 4]]
+    .forEach(([o, v, s]) => s === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true));
+  const cdOff = 30 + fn.length + data.length, cdSize = 46 + fn.length;
+  [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, 1, 2], [10, 1, 2], [12, cdSize, 4], [16, cdOff, 4], [20, 0, 2]]
+    .forEach(([o, v, s]) => s === 4 ? eo.setUint32(o, v, true) : eo.setUint16(o, v, true));
+  return new Blob([lh, fn, data, ch, fn, eo], { type: 'application/zip' });
+}
+const fileSlug = s => (s || 'my-look').replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 40) || 'my-look';
+function currentParams() { const l = looks.get(state.lookId); return l && l.kind === 'param' ? l.params : null; }
+async function exportHald() {
+  const p = currentParams(); if (!p) return;
+  const fn = makeLookFn(p), Lv = 8, N = 64, W = 512;
+  const c = document.createElement('canvas'); c.width = W; c.height = W;
+  const ctx = c.getContext('2d'), id = ctx.createImageData(W, W);
+  for (let i = 0, b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++, i += 4) {
+    const o = fn(r / (N - 1), g / (N - 1), b / (N - 1));
+    id.data[i] = Math.round(clamp(o[0], 0, 1) * 255); id.data[i + 1] = Math.round(clamp(o[1], 0, 1) * 255); id.data[i + 2] = Math.round(clamp(o[2], 0, 1) * 255); id.data[i + 3] = 255;
+  }
+  ctx.putImageData(id, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const name = `${fileSlug(looks.get(state.lookId).name)}_hald${Lv}.png`;
+  offerFile(name, blob, () => showSheet('Hald PNG 저장', '이 화면에서는 바로 내려받기를 할 수 없어요. 아래 이미지를 길게 누르거나 오른쪽 클릭해서 PNG로 저장해 주세요. JPG로 저장하면 색이 바뀌어 LUT으로 쓸 수 없어요.', { blob }));
+}
+function cubeText(p, title) {
+  const N = 33, fn = makeLookFn(p), lines = [`TITLE "${title.replace(/"/g, '')}"`, '# 36컷 현상소에서 만든 룩', `LUT_3D_SIZE ${N}`, 'DOMAIN_MIN 0.0 0.0 0.0', 'DOMAIN_MAX 1.0 1.0 1.0'];
+  for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++) {
+    const o = fn(r / (N - 1), g / (N - 1), b / (N - 1)); lines.push(o.map(v => clamp(v, 0, 1).toFixed(6)).join(' '));
+  }
+  return lines.join('\n') + '\n';
+}
+async function exportCube() {
+  const p = currentParams(); if (!p) return;
+  const title = looks.get(state.lookId).name, text = cubeText(p, title), slug = fileSlug(title);
+  const zip = zipStore(`${slug}.cube`, new TextEncoder().encode(text));
+  offerFile(`${slug}_cube.zip`, zip, () => showSheet('.cube 내용', '이 화면에서는 바로 내려받기를 할 수 없어요. 아래 내용을 복사해 메모장에 붙이고, 이름 끝을 .cube로 저장하면 LUT 파일이 돼요.', { text }));
+}
+
+/* ================= LUT 가져오기 ================= */
+async function importLut(file) {
+  try {
+    let lut, title = file.name.replace(/\.[^.]+$/, '');
+    if (/\.cube$/i.test(file.name)) { lut = parseCube(await file.text()); if (lut.title) title = lut.title; }
+    else lut = await decodeHald(file);
+    const id = 'imp-' + Date.now();
+    addLook({ id, name: title.slice(0, 30), cat: 'import', sub: '가져온 LUT. 이 창을 닫으면 사라져요.', kind: 'cube' });
+    replaceLut(looks.get(id), lut);
+    state.cat = 'import'; renderCats(); renderFilms(); selectLook(id);
+    toast('LUT을 가져왔어요. sRGB 사진용 LUT이 아니면 색이 이상할 수 있어요.');
+  } catch (e) {
+    const msg = { 'cube-1d': '1D LUT은 지원하지 않아요. 3D LUT(.cube)을 골라 주세요.', 'cube-size': '.cube 파일에 LUT_3D_SIZE가 없거나 지원 범위(2~129)를 벗어났어요.',
+      'cube-count': '.cube 파일의 숫자 줄 수가 LUT_3D_SIZE와 맞지 않아요.', 'cube-domain': '.cube 파일의 DOMAIN 값이 올바르지 않아요.',
+      'hald-size': 'Hald PNG가 아니에요. 가로세로가 같고 한 변이 세제곱수(예: 512, 1728)인 이미지여야 해요.' }[e.message];
+    toast(msg || 'LUT 파일을 읽지 못했어요.');
+  }
+}
+
+/* ================= 알림 ================= */
+let toastTimer = 0;
+function toast(msg) {
+  const t = $('#toast'), sr = $('#sr');
+  t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
+  sr.textContent = ''; setTimeout(() => { sr.textContent = msg; }, 50);   // 늘 있는 알림 영역에 넣어야 화면 낭독기가 읽음
+}
+
+/* ================= 이벤트 연결 ================= */
+function bindUI() {
+  buildControls('adjust', 'ctlAdjust', () => state.adjust, () => { persist(); requestRender(); drawChart(); });
+  buildControls('effects', 'ctlEffects', () => state.effects, () => { persist(); requestRender(); });
+  buildControls('look', 'ctlLook', () => state.draft, onDraftChange);
+  syncControls('adjust', state.adjust); syncControls('effects', state.effects);
+  const cur = looks.get(state.lookId);
+  if (cur && cur.kind === 'param') loadDraftFrom(cur); else { state.draft = { ...PARAM_DEFAULT }; state.draftBase = '무보정'; syncLookControls(); }
+  bindRecipeUI();
+  $('#lkMono').addEventListener('change', e => { state.draft.mono = e.target.checked; onDraftChange(); });
+  $$('input[name="lkFilter"]').forEach(r => r.addEventListener('change', () => { state.draft.filter = r.value; onDraftChange(); }));
+
+  $$('[data-reset]').forEach(b => b.addEventListener('click', () => {
+    const g = b.dataset.reset; state[g] = { ...DEF[g] }; syncControls(g, state[g]); persist(); requestRender(); drawChart();
+    if (g === 'adjust') { rcEvApplied = 0; store.set('rcEvApplied', 0); }
+  }));
+  $('#btnReroll').addEventListener('click', () => { state.seed = (Math.random() * 1e9) >>> 0; persist(); requestRender(); toast('새 롤을 넣었어요.'); });
+  $('#filmNote').addEventListener('click', () => {
+    const l = looks.get(state.lookId); if (!l || state.cat === l.cat || state.cat === 'all') return;
+    state.cat = l.cat; renderCats(); renderFilms();
+    const el = $(`.film[data-id="${CSS.escape(l.id)}"]`, filmsEl); if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+
+  // 마감
+  $('#dateOn').checked = state.finish.dateOn;
+  $('#dateOn').addEventListener('change', e => { state.finish.dateOn = e.target.checked; persist(); requestRender(); });
+  $('#dateValue').addEventListener('change', e => { state.date = e.target.value; requestRender(); });
+  for (const name of ['dateColor', 'frame', 'saveSize']) {
+    $$(`input[name="${name}"]`).forEach(r => {
+      if (r.value === state.finish[name]) r.checked = true;
+      r.addEventListener('change', () => { state.finish[name] = r.value; persist(); requestRender(); });
+    });
+  }
+
+  // 탭
+  const tabs = $$('.tab');
+  const pick = t => { tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = !on; }); };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => pick(t));
+    t.addEventListener('keydown', e => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); e.preventDefault(); }
+    });
+  });
+
+  // 열기, 저장, 가져오기
+  $('#btnOpen').addEventListener('click', () => $('#fileInput').click());
+  $('#badgeClose').addEventListener('click', () => { badgeClosed = true; $('#sampleBadge').hidden = true; });
+  $('#fileInput').addEventListener('change', e => { openPhoto(e.target.files[0]); e.target.value = ''; });
+  $('#lutInput').addEventListener('change', e => { if (e.target.files[0]) importLut(e.target.files[0]); e.target.value = ''; });
+  $('#btnSave').addEventListener('click', exportPhoto);
+  $('#btnSaveLook').addEventListener('click', saveMyLook);
+  $('#btnHald').addEventListener('click', exportHald);
+  $('#btnCube').addEventListener('click', exportCube);
+  $('#sheetClose').addEventListener('click', closeSheet);
+  $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+  $('#sheetCopy').addEventListener('click', async () => {
+    const ta = $('#sheetTextarea');
+    try { await navigator.clipboard.writeText(ta.value); toast('복사했어요.'); }
+    catch { ta.focus(); ta.select(); toast('내용을 선택했어요. 복사 단축키를 눌러 주세요.'); }
+  });
+
+  // 원본 비교: 누르고 있는 동안 또는 버튼으로
+  const cmp = $('#btnCompare'), splitBtn = $('#btnSplit'), hintEl = $('#hint');
+  const setCompare = on => { state.compare = on; cmp.setAttribute('aria-pressed', String(on)); cmp.textContent = on ? '필터 보기' : '원본 보기'; requestRender(); };
+  const setSplit = on => {
+    state.split = on; splitBtn.setAttribute('aria-pressed', String(on)); splitBtn.textContent = on ? '분할 끄기' : '나눠 보기';
+    if (hintEl) hintEl.textContent = on ? '가운데 선을 끌어 왼쪽 원본과 오른쪽 필터를 비교해요' : '사진을 누르고 있으면 원본이 보여요';
+    if (on) setCompare(false); else requestRender();
+  };
+  cmp.addEventListener('click', e => { e.stopPropagation(); if (state.split) setSplit(false); setCompare(!state.compare); });
+  splitBtn.addEventListener('click', e => { e.stopPropagation(); setSplit(!state.split); });
+  function splitFromEvent(e) {   // 포인터 위치를 분할 비율로
+    const r = view.getBoundingClientRect(), lay = layoutFor(img.w, img.h, state.finish.frame);
+    const sCss = r.width / lay.W, imgLeft = r.left + lay.x * sCss, imgW = Math.max(1, img.w * sCss);
+    state.splitX = Math.min(1, Math.max(0, (e.clientX - imgLeft) / imgW)); requestRender();
+  }
+  let holding = false, holdTimer = 0, startY = 0, dragging = false;
+  view.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    if (state.split) { dragging = true; try { view.setPointerCapture(e.pointerId); } catch {} splitFromEvent(e); return; }
+    startY = e.clientY; clearTimeout(holdTimer);
+    if (e.pointerType !== 'touch') { holding = true; setCompare(true); return; }
+    holdTimer = setTimeout(() => { holding = true; setCompare(true); }, 180);   // 손가락은 잠깐 누르고 있어야 원본 보기
+  });
+  view.addEventListener('pointermove', e => {
+    if (dragging) { splitFromEvent(e); return; }
+    if (!holding && Math.abs(e.clientY - startY) > 8) clearTimeout(holdTimer);
+  });
+  const release = () => { clearTimeout(holdTimer); dragging = false; if (holding) { holding = false; setCompare(false); } };
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => view.addEventListener(n, release));
+  view.addEventListener('contextmenu', e => e.preventDefault());
+
+  // 끌어다 놓기, 붙여넣기
+  ['dragenter', 'dragover'].forEach(n => window.addEventListener(n, e => { e.preventDefault(); viewport.classList.add('drop'); }));
+  window.addEventListener('dragleave', e => { if (!e.relatedTarget) viewport.classList.remove('drop'); });
+  window.addEventListener('drop', e => { e.preventDefault(); viewport.classList.remove('drop'); });
+  window.addEventListener('drop', e => {
+    const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f) return;
+    if (/\.cube$/i.test(f.name)) importLut(f); else openPhoto(f);
+  });
+  document.addEventListener('paste', e => { const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(x => x.type.startsWith('image/')); if (f) openPhoto(f); });
+
+  new ResizeObserver(requestRender).observe(viewport);
+  if (gl) {
+    glCanvas.addEventListener('webglcontextlost', e => { e.preventDefault(); const d = document.createElement('div'); d.className = 'notice'; d.id = 'glLost'; d.innerHTML = '<p>그래픽 처리가 멈췄어요. 보통 몇 초 안에 저절로 이어져요. 계속 이 화면이면 다시 불러와 주세요.</p><button class="btn small" type="button">다시 불러오기</button>'; d.querySelector('button').addEventListener('click', () => location.reload()); viewport.appendChild(d); });
+    // 그래픽 처리가 돌아오면 프로그램, LUT, 사진 텍스처를 모두 다시 만들어 그 자리에서 이어감(다른 앱에 다녀오면 자주 일어남)
+    glCanvas.addEventListener('webglcontextrestored', () => {
+      try {
+        P = null; vao = null; dummy3D = null; chain = null; thumbRT = null; floatRT = false;
+        if (!initGL()) throw new Error('reinit');
+        for (const l of looks.values()) if (l.lut) { l.lut.tex = uploadLut(l.lut); l.thumbDirty = true; }
+        img.previewTex = null; img.thumbTex = null;
+        if (img.full) setImage(img.full, img.w, img.h, img.isSample);
+        const n = $('#glLost'); if (n) n.remove();
+        requestRender(); drawChart(); toast('그래픽 처리를 다시 시작했어요.');
+      } catch (e) { console.error(e); location.reload(); }
+    });
+  }
+}
+function saveMyLook() {
+  const name = ($('#lkName').value || '').trim() || '내 룩';
+  const cp = currentParams(); if (!cp) return;
+  const params = { ...cp };
+  const id = 'my-' + Date.now();
+  addLook({ id, name, cat: 'orig', sub: '내가 만든 룩', kind: 'param', params, mine: true });
+  const mine = [...looks.values()].filter(l => l.mine).map(l => ({ id: l.id, name: l.name, params: l.params }));
+  store.set('myLooks', mine);
+  const n = mine.length + 1; $('#lkName').value = `내 룩 ${n}`;
+  state.cat = 'orig'; renderCats(); renderFilms(); selectLook(id);
+  toast(`${josa(name, '을', '를')} 저장했어요. 이 기기에만 남아요.`);
+}
+
+/* ================= 시작 ================= */
+function boot() {
+  renderCats();
+  bindUI();
+  renderFilms();
+  updateLookPanel();
+  $('#lkName').value = `내 룩 ${[...looks.values()].filter(l => l.mine).length + 1}`;
+  state.date = isoDate(new Date()); $('#dateValue').value = state.date;
+  let ok = false;
+  try { ok = initGL(); } catch (e) { console.error(e); ok = false; }
+  if (!ok) { drawNoGL(); $('#btnSave').disabled = true; }
+  const sample = makeSample();
+  setImage(sample, sample.width, sample.height, true);
+  drawChart();
+  getDownloads();
+  if (ok) preloadAll();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { requestRender(); drawChart(); });
+}
+boot();
+})();
+</script>
+
+</body>
+</html>
