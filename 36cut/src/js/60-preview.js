@@ -10,6 +10,7 @@ function drawNoGL() {
   viewport.appendChild(d);
 }
 function renderPreview() {
+  if (state.mode === 'camera') { updateEdge(); return; }   // 찍기 화면에서는 카메라 쪽이 GL 캔버스를 직접 보여 주므로 사진 미리보기는 쉼
   if (!gl || !P || !img.previewTex || gl.isContextLost()) return;
   const box = viewport.getBoundingClientRect();
   const lay = layoutFor(img.w, img.h, state.finish.frame);
@@ -39,5 +40,6 @@ function updateEdge() {
   $('#edgeFrame').textContent = `▸ ${state.frameNo}A`;
   const l = looks.get(state.lookId);
   $('#edgeName').textContent = l ? (l.kind === 'hald' ? `${l.maker} ${l.name} sim` : l.name) : '';
+  updateRoll();
 }
 

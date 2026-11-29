@@ -1,0 +1,129 @@
+/* 뼈대: 위에서부터 뷰파인더 카드(.stage), 필름 띠(.filmbar), 아래 독(.dock).
+   세로 휴대폰이 기본이고, 넓은 화면과 가로 휴대폰 배치는 이 파일 끝에 있다 */
+.app{position:relative;height:100%;min-height:500px;max-width:760px;margin-inline:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden;
+  padding:10px max(var(--gut),env(safe-area-inset-right,0px)) 8px max(var(--gut),env(safe-area-inset-left,0px))}
+.brand{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- 뷰파인더 카드 ---------- */
+.stage{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px;transition:flex-grow .28s var(--ease),flex-basis .28s var(--ease)}
+.viewport{position:relative;flex:1;min-height:0;background:var(--view);border-radius:var(--r-view);display:grid;place-items:center;overflow:hidden;color:var(--on-dark);
+  touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.viewport.drop{outline:2px dashed var(--accent);outline-offset:-10px}
+#view{display:block;max-width:100%;max-height:100%}
+.cam-host{position:absolute;inset:0;display:grid;place-items:center;container-type:size}
+.cam-host > canvas,.cam-host > video{display:block;width:100%;height:100%;object-fit:contain}
+.app[data-mode="camera"] #view,.app[data-mode="camera"] .vf-photo,
+.app[data-mode="photo"] .cam-host,.app[data-mode="photo"] .vf-cam{display:none}
+.vf{position:absolute;inset:0;pointer-events:none}
+.vf > *{pointer-events:auto}
+.notice{position:absolute;inset:0;z-index:6;display:grid;place-items:center;align-content:center;gap:12px;padding:24px;text-align:center;color:var(--on-dark);background:var(--view)}
+.notice p{max-width:28em}
+.edge{flex:none;display:flex;gap:18px;align-items:center;font-family:var(--font-mono);font-size:11px;line-height:16px;letter-spacing:.1em;color:var(--accent-text);text-transform:uppercase;white-space:nowrap;overflow:hidden;min-width:0;padding-inline:14px}
+.edge span{flex:none}
+.edge .grow{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* 사진 모드에서 사진 위에 얹는 안내와 비교 버튼 */
+.badge{position:absolute;left:12px;top:12px;right:12px;max-width:34em;padding:8px 6px 8px 14px;border-radius:16px;background:rgba(0,0,0,.62);color:var(--on-dark);font-size:12.5px;line-height:1.5;display:flex;gap:4px;align-items:flex-start}
+.badge p{flex:1;min-width:0;padding-block:3px}
+.badge strong{color:var(--accent-on-dark);font-weight:700;margin-right:4px}
+.badge-x{flex:none;width:44px;height:44px;margin:-6px -4px -6px 0;border:0;border-radius:50%;background:transparent;color:var(--on-dark-muted);cursor:pointer}
+.badge-x svg{width:18px;height:18px}
+.badge-x:hover{color:var(--on-dark)}
+.vcontrols{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}
+.vf-pill{position:relative;min-height:38px;padding:0 15px;border:0;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.vf-pill::after{content:"";position:absolute;inset:-3px 0}
+.vf-pill[aria-pressed="true"]{background:#f1ede4;color:#111110}
+.hint{position:absolute;left:16px;bottom:21px;font-size:12px;color:var(--on-dark-muted);pointer-events:none}
+
+/* ---------- 필름 띠 ---------- */
+.lower{flex:none;margin-top:auto;display:flex;flex-direction:column;gap:8px;min-width:0}
+.filmbar{display:flex;flex-direction:column;gap:2px;min-width:0}
+.film-now{display:flex;align-items:center;gap:10px;min-height:44px;padding-left:14px;min-width:0}
+.film-now-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--muted)}
+.film-now-text strong{font-family:var(--font-display);font-size:17px;font-weight:700;letter-spacing:.01em;color:var(--fg);margin-right:8px}
+.link-btn{flex:none;display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 6px 0 12px;border:0;border-radius:999px;background:none;color:var(--fg);font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap}
+.link-btn svg{width:16px;height:16px}
+.strip-card{position:relative;background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);overflow:hidden}
+/* 위아래로 필름 구멍(퍼포레이션)을 흉내 낸 점선 */
+.strip-card::before,.strip-card::after{content:"";position:absolute;left:18px;right:18px;height:4px;pointer-events:none;opacity:.16;
+  background:repeating-linear-gradient(90deg,var(--on-dark) 0 7px,transparent 7px 16px);border-radius:2px}
+.strip-card::before{top:6px}
+.strip-card::after{bottom:6px}
+.strip{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:17px 14px 15px;scroll-snap-type:x proximity;scroll-padding-inline:14px;scrollbar-width:none;overscroll-behavior-x:contain}
+.strip::-webkit-scrollbar{display:none}
+.strip .film{flex:0 0 96px;scroll-snap-align:start}
+
+/* ---------- 아래 독 ---------- */
+.dock{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;gap:6px;min-height:80px}
+.dock-side{display:flex;justify-content:flex-start}
+.dock-side.end{justify-content:flex-end}
+.dock-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:64px;min-height:60px;padding:4px 0;border:0;border-radius:18px;background:none;color:var(--fg);cursor:pointer}
+.dock-btn:hover{background:var(--surface)}
+.dock-ic svg{width:28px;height:28px}
+.dock-cap{font-size:11px;line-height:1.3;color:var(--muted)}
+.dock-thumb{display:block;width:34px;height:34px;border-radius:10px;box-shadow:0 0 0 1.5px var(--bg),0 0 0 3px var(--line-strong)}
+.dock-main{min-width:0;display:flex;justify-content:center}
+.app[data-mode="camera"] #btnToCamera,.app[data-mode="camera"] .photo-actions,
+.app[data-mode="photo"] #btnAlbum,.app[data-mode="photo"] .shutter-pill{display:none}
+
+/* 셔터 알약: 사진과 동영상 고르기 사이에 큰 셔터 */
+.shutter-pill{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);align-items:center;width:min(100%,236px);height:58px;border:1.5px solid var(--line-strong);border-radius:999px;background:var(--surface)}
+.kind-btn{height:100%;padding:0;border:0;border-radius:999px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.kind-btn > span{width:42px;height:42px;border-radius:50%;transition:background-color .15s}
+.kind-btn svg{width:26px;height:26px}
+.kind-btn[aria-pressed="true"]{color:var(--fg)}
+.kind-btn[aria-pressed="true"] > span{background:var(--bg);box-shadow:var(--shadow-chip),inset 0 0 0 1px var(--line)}
+.kind-btn:disabled{opacity:.4;cursor:not-allowed}
+.shutter{justify-self:center;width:72px;height:72px;margin-block:-9px;padding:0;border:0;border-radius:50%;background:var(--accent);color:var(--accent-ink);
+  box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--accent),0 6px 14px rgba(0,0,0,.18);display:grid;place-items:center;cursor:pointer;transition:transform .12s var(--ease)}
+.shutter:active{transform:scale(.94)}
+.shutter:focus-visible{outline-offset:7px}
+.shutter-count{font-family:var(--font-display);font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.shutter-dot{display:none;width:30px;height:30px;border-radius:50%;background:var(--rec);transition:border-radius .18s,width .18s,height .18s}
+.app[data-kind="video"] .shutter{background:var(--bg);box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--rec),0 6px 14px rgba(0,0,0,.18)}
+.app[data-kind="video"] .shutter-count{display:none}
+.app[data-kind="video"] .shutter-dot{display:block}
+.app[data-rec="1"] .shutter-dot{width:26px;height:26px;border-radius:7px}
+.shutter.busy{opacity:.7}
+
+.photo-actions{display:flex;gap:8px;justify-content:center;width:100%}
+.photo-actions .btn{flex:1 1 0;max-width:150px;padding-inline:8px}
+
+/* ---------- 세로 휴대폰: 시트가 열리면 뷰파인더가 줄고 필름 띠와 독은 시트 뒤로 숨는다 ---------- */
+@media (max-width:899.98px) and (min-height:500px),(max-width:559.98px){
+  .app:not([data-sheet="none"]) .stage{flex:0 0 var(--stage-compact)}
+  body.typing .app:not([data-sheet="none"]) .stage{flex-basis:clamp(120px,22vh,340px)}
+  .app:not([data-sheet="none"]) .lower{visibility:hidden;transition:visibility 0s .28s}
+  /* 줄어든 뷰파인더에는 그림만 남김 */
+  .app:not([data-sheet="none"]) .vf-cam > :not(.cam-rec):not(.cam-count):not(.cam-msg):not(.cam-flash):not(.cam-grid),
+  .app:not([data-sheet="none"]) .hint{display:none}
+  .app:not([data-sheet="none"]) .badge{display:none}
+}
+@media (max-width:520px){.hint{display:none}}
+@media (max-width:359.98px){
+  .dock{grid-template-columns:56px minmax(0,1fr) 56px;gap:4px}
+  .dock-btn{width:56px}
+  .strip .film{flex-basis:88px}
+}
+
+/* ---------- 넓은 화면: 왼쪽에 뷰파인더와 필름 띠와 독, 오른쪽에 늘 보이는 조절 패널 ---------- */
+@media (min-width:900px) and (min-height:500px){
+  .app{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr) auto;gap:10px 22px;padding:14px max(22px,env(safe-area-inset-right,0px)) 14px max(22px,env(safe-area-inset-left,0px))}
+  .brand{position:static;width:auto;height:auto;overflow:visible;clip:auto;grid-column:1;grid-row:1;display:flex;align-items:baseline;gap:12px;min-width:0;padding-inline:6px}
+  .brand h1{font-family:var(--font-display);font-size:26px;font-weight:700;letter-spacing:.01em;line-height:1.1}
+  .brand p{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+  .stage{grid-column:1;grid-row:2}
+  .lower{grid-column:1;grid-row:3;margin-top:0}
+  .dock{width:min(100%,560px);margin-inline:auto}
+  #btnPanel{visibility:hidden}   /* 패널이 늘 보이니 여는 버튼은 자리만 남김 */
+  .strip .film{flex-basis:108px}
+}
+
+/* ---------- 가로로 든 휴대폰: 왼쪽에 뷰파인더, 나머지는 오른쪽에서 스크롤 ---------- */
+@media (max-height:499.98px) and (min-width:560px){
+  .app{max-width:none;min-height:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);grid-template-rows:minmax(0,1fr);gap:10px 12px;padding-block:8px}
+  .stage{grid-column:1;grid-row:1}
+  .edge{display:none}
+  .lower{grid-column:2;grid-row:1;margin-top:0;overflow-y:auto;justify-content:space-between;scrollbar-width:thin}
+  .film-now{min-height:40px}
+}
