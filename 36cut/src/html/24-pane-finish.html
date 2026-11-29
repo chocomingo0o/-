@@ -1,0 +1,34 @@
+    <div class="tabpanel" role="tabpanel" id="pane-finish" aria-labelledby="tab-finish" hidden>
+      <fieldset class="group">
+        <legend>날짜 각인</legend>
+        <label class="check"><input type="checkbox" id="dateOn"> 사진 오른쪽 아래에 날짜 넣기</label>
+        <label class="field">날짜<input type="date" id="dateValue"></label>
+        <div class="seg" role="radiogroup" aria-label="날짜 색">
+          <label><input type="radio" name="dateColor" value="#ff8a2a" checked><span>주황</span></label>
+          <label><input type="radio" name="dateColor" value="#ff4b2b"><span>빨강</span></label>
+          <label><input type="radio" name="dateColor" value="#ffc53d"><span>노랑</span></label>
+        </div>
+        <p class="note">필름 카메라의 날짜 장치처럼 7개 막대로 숫자를 그려요. 사진 정보(EXIF)에 찍은 날짜가 있으면 그 날짜를 먼저 넣어요.</p>
+      </fieldset>
+      <hr class="divider">
+      <fieldset class="group">
+        <legend>테두리</legend>
+        <div class="seg" role="radiogroup" aria-label="테두리">
+          <label><input type="radio" name="frame" value="none" checked><span>없음</span></label>
+          <label><input type="radio" name="frame" value="border"><span>인화 테두리</span></label>
+          <label><input type="radio" name="frame" value="instant"><span>인스턴트</span></label>
+          <label><input type="radio" name="frame" value="film35"><span>35mm 필름</span></label>
+        </div>
+        <p class="note">35mm 필름 테두리는 사진의 긴 변을 필름 화면 36mm로 보고 구멍(퍼포레이션) 간격과 크기를 맞춰 그려요. 실제 필름 화면은 36×24mm(3:2)라서 휴대폰 사진(4:3)처럼 비율이 다른 사진은 필름 띠가 실제 35mm보다 넓게 그려져요.</p>
+      </fieldset>
+      <hr class="divider">
+      <fieldset class="group">
+        <legend>저장 크기</legend>
+        <div class="seg" role="radiogroup" aria-label="저장 크기">
+          <label><input type="radio" name="saveSize" value="full" checked><span>원본 크기</span></label>
+          <label><input type="radio" name="saveSize" value="web"><span>긴 변 2048px</span></label>
+        </div>
+        <p class="note">원본 크기를 골라도 사진은 최대 1,600만 화소, 긴 변 6,000px로 줄여서 저장해요. 테두리를 넣어 전체가 1,600만 화소를 넘으면 사진을 조금 더 줄여요. 휴대폰 메모리가 모자라지 않도록 정한 한도예요.</p>
+      </fieldset>
+    </div>
+

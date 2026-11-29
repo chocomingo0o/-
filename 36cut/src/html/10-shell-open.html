@@ -1,0 +1,48 @@
+<div class="app">
+  <header class="bar">
+    <div class="brand">
+      <h1>36컷 현상소</h1>
+      <p>사진에 필름 색과 질감을 입히는 웹 현상소</p>
+    </div>
+    <div class="bar-actions">
+      <button class="btn" id="btnOpen" type="button">사진 열기</button>
+      <button class="btn primary" id="btnSave" type="button">사진 저장</button>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+    <input type="file" id="lutInput" accept=".cube,.png,image/png" hidden>
+  </header>
+
+  <section class="stage" aria-label="사진 미리보기">
+    <div class="viewport" id="viewport">
+      <canvas id="view" role="img" aria-label="필터를 적용한 사진 미리보기"></canvas>
+      <div class="badge" id="sampleBadge"><p><strong>예시 장면</strong> 직접 그린 노을과 24색 패치(표준 색상표의 근삿값)예요. 사진 열기를 누르거나 사진을 끌어다 놓으세요.</p><button type="button" class="badge-x" id="badgeClose" aria-label="예시 장면 안내 닫기">×</button></div>
+      <span class="hint" id="hint">사진을 누르고 있으면 원본이 보여요</span>
+      <div class="vcontrols">
+        <button class="btn small" id="btnSplit" type="button" aria-pressed="false">나눠 보기</button>
+        <button class="btn small" id="btnCompare" type="button" aria-pressed="false">원본 보기</button>
+      </div>
+    </div>
+    <div class="edge" aria-hidden="true">
+      <span id="edgeFrame">▸ 1A</span>
+      <span class="grow" id="edgeName">PORTRA 400</span>
+      <span>36컷 현상소</span>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="필름과 조절">
+    <section aria-labelledby="filmsTitle" style="display:flex;flex-direction:column;gap:10px">
+      <div class="sec-title"><h2 id="filmsTitle">필름 고르기</h2><span class="note" id="loadState"></span></div>
+      <div class="cats" id="cats" role="group" aria-label="필름 종류"></div>
+      <div class="films" id="films"></div>
+      <button type="button" class="film-note" id="filmNote" aria-label="지금 적용된 필름으로 이동"></button>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="조절 항목">
+      <button class="tab" role="tab" id="tab-adjust" aria-controls="pane-adjust" aria-selected="true" type="button">조절</button>
+      <button class="tab" role="tab" id="tab-effects" aria-controls="pane-effects" aria-selected="false" type="button" tabindex="-1">효과</button>
+      <button class="tab" role="tab" id="tab-finish" aria-controls="pane-finish" aria-selected="false" type="button" tabindex="-1">마감</button>
+      <button class="tab" role="tab" id="tab-look" aria-controls="pane-look" aria-selected="false" type="button" tabindex="-1">룩 만들기</button>
+      <button class="tab" role="tab" id="tab-recipe" aria-controls="pane-recipe" aria-selected="false" type="button" tabindex="-1">레시피</button>
+      <button class="tab" role="tab" id="tab-learn" aria-controls="pane-learn" aria-selected="false" type="button" tabindex="-1">원리</button>
+    </nav>
+

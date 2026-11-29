@@ -1,0 +1,24 @@
+    <div class="tabpanel" role="tabpanel" id="pane-look" aria-labelledby="tab-look" hidden>
+      <p class="note" id="lookBase"></p>
+      <div id="ctlLook" class="tabpanel"></div>
+      <fieldset class="group">
+        <legend>흑백</legend>
+        <label class="check"><input type="checkbox" id="lkMono"> 흑백으로 바꾸기</label>
+        <div class="seg" role="radiogroup" aria-label="흑백 필터">
+          <label><input type="radio" name="lkFilter" value="none" checked><span>필터 없음</span></label>
+          <label><input type="radio" name="lkFilter" value="yellow"><span>노랑</span></label>
+          <label><input type="radio" name="lkFilter" value="red"><span>빨강</span></label>
+          <label><input type="radio" name="lkFilter" value="green"><span>초록</span></label>
+        </div>
+        <p class="note">흑백 필름으로 찍을 때 렌즈 앞에 색 필터를 끼우면 필터와 같은 색의 빛은 잘 통과하고 보색 빛은 많이 흡수돼요. 빨강 필터는 파란빛과 초록빛을 막아서 파란 하늘이 어둡게 찍혀요.</p>
+      </fieldset>
+      <hr class="divider">
+      <label class="field">룩 이름<input type="text" id="lkName" maxlength="20" value="내 룩 1"></label>
+      <div class="row">
+        <button class="btn small primary" type="button" id="btnSaveLook">내 룩으로 저장</button>
+        <button class="btn small" type="button" id="btnHald">Hald PNG 내보내기</button>
+        <button class="btn small" type="button" id="btnCube">.cube 내보내기</button>
+      </div>
+      <p class="note">Hald PNG는 512×512 픽셀 이미지 한 장에 64×64×64 색 대응표를 담아요. .cube는 33×33×33 격자를 글자로 적은 파일이고, 파일 저장 규칙 때문에 zip으로 묶어 내보내요. 둘 다 다른 사진 편집 프로그램의 LUT 기능에 넣어 쓸 수 있어요.</p>
+    </div>
+
