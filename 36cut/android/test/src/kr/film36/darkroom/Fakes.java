@@ -31,9 +31,11 @@ final class Fakes {
     /** 크로미움이 shouldInterceptRequest, shouldOverrideUrlLoading에 넘기는 요청 */
     static final class Request implements WebResourceRequest {
         final Uri url;
-        Request(String url) { this.url = Uri.parse(url); }
+        final boolean mainFrame;
+        Request(String url) { this(url, true); }
+        Request(String url, boolean mainFrame) { this.url = Uri.parse(url); this.mainFrame = mainFrame; }
         @Override public Uri getUrl() { return url; }
-        @Override public boolean isForMainFrame() { return true; }
+        @Override public boolean isForMainFrame() { return mainFrame; }
         @Override public boolean isRedirect() { return false; }
         @Override public boolean hasGesture() { return true; }
         @Override public String getMethod() { return "GET"; }
@@ -81,9 +83,13 @@ final class Fakes {
     }
 
     static final class Stream extends ByteArrayOutputStream {
-        boolean closed, failWrites, failClose;
+        boolean closed, failWrites, failClose, failCloseHard;
         @Override public void write(byte[] b) throws IOException { if (failWrites) throw new IOException("디스크가 가득 찼다고 치자"); super.write(b); }
-        @Override public void close() throws IOException { closed = true; if (failClose) throw new IOException("닫다가 실패했다고 치자"); }
+        @Override public void close() throws IOException {
+            closed = true;
+            if (failCloseHard) throw new IllegalStateException("닫다가 IOException이 아닌 예외가 났다고 치자");
+            if (failClose) throw new IOException("닫다가 실패했다고 치자");
+        }
     }
 
     /**
@@ -94,7 +100,7 @@ final class Fakes {
         static Media last;
         final Map<Uri, Row> rows = new LinkedHashMap<Uri, Row>();
         long next = 100;
-        boolean insertReturnsNull, insertThrows, updateThrows, nextStreamFailsWrites, nextStreamFailsClose;
+        boolean insertReturnsNull, insertThrows, updateThrows, nextStreamFailsWrites, nextStreamFailsClose, nextStreamFailsCloseHard, nextOpenThrows;
 
         @Override public boolean onCreate() { last = this; return true; }
 
@@ -109,11 +115,18 @@ final class Fakes {
             r.pendingHistory.add(values.getAsInteger(MediaStore.MediaColumns.IS_PENDING));
             r.out.failWrites = nextStreamFailsWrites; nextStreamFailsWrites = false;
             r.out.failClose = nextStreamFailsClose; nextStreamFailsClose = false;
+            r.out.failCloseHard = nextStreamFailsCloseHard; nextStreamFailsCloseHard = false;
+            final boolean openThrows = nextOpenThrows; nextOpenThrows = false;
             rows.put(r.uri, r);
             // Robolectric의 ContentResolver는 openOutputStream을 제공자에게 넘기지 않고 등록된 스트림을 돌려준다
             Context c = getContext();
             shadowOf(c.getContentResolver()).registerOutputStreamSupplier(r.uri, new java.util.function.Supplier<OutputStream>() {
-                @Override public OutputStream get() { return r.out; }
+                @Override public OutputStream get() {
+                    // 진짜 MediaProvider는 줄은 만들어 주고도 파일을 열 때 거절할 수 있다(FileNotFoundException, SecurityException 등).
+                    // Robolectric의 ContentResolver가 그 둘은 삼키고 빈 스트림을 주므로 여기서는 다른 예외를 던진다.
+                    if (openThrows) throw new IllegalStateException("열지 못했다고 치자");
+                    return r.out;
+                }
             });
             return r.uri;
         }

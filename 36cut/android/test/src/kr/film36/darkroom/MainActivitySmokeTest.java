@@ -212,6 +212,14 @@ public class MainActivitySmokeTest {
         assertTrue(ai.exported);
         // 화면을 돌려도 액티비티가 다시 만들어지지 않아야 페이지(와 녹화)가 살아남는다
         assertTrue((ai.configChanges & ActivityInfo.CONFIG_ORIENTATION) != 0 && (ai.configChanges & ActivityInfo.CONFIG_SCREEN_SIZE) != 0);
+        // 블루투스 셔터 리모컨이나 키보드가 붙고 떨어질 때도 마찬가지(방향키가 있는 기기는 navigation까지 바뀐다)
+        int keys = ActivityInfo.CONFIG_KEYBOARD | ActivityInfo.CONFIG_KEYBOARD_HIDDEN | ActivityInfo.CONFIG_NAVIGATION;
+        assertEquals(keys, ai.configChanges & keys);
+        // v1.1이 스스로 처리하던 것은 그대로
+        int v11 = ActivityInfo.CONFIG_SCREEN_LAYOUT | ActivityInfo.CONFIG_UI_MODE | ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE;
+        assertEquals(v11, ai.configChanges & v11);
+        assertEquals(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE, ai.softInputMode);
+        assertTrue("getUserMedia의 미리보기와 WebGL에는 하드웨어 가속이 필요해요", (ai.flags & ActivityInfo.FLAG_HARDWARE_ACCELERATED) != 0);
         Intent launch = a.getPackageManager().getLaunchIntentForPackage("kr.film36.darkroom");
         assertNotNull("런처에 뜨는 액티비티가 있어야 해요", launch);
         assertEquals("kr.film36.darkroom.MainActivity", launch.getComponent().getClassName());
@@ -246,6 +254,37 @@ public class MainActivitySmokeTest {
         assertEquals("text/css", MainActivity.mimeOf("/a.css"));
         assertEquals("application/json", MainActivity.mimeOf("/a.json"));
         assertEquals("application/octet-stream", MainActivity.mimeOf("/a.cube"));
+        // 웹 앱에 더해질 수 있는 흔한 종류
+        String[][] more = {{"/a.svg", "image/svg+xml"}, {"/a.JPG", "image/jpeg"}, {"/a.jpeg", "image/jpeg"}, {"/a.webp", "image/webp"},
+            {"/a.gif", "image/gif"}, {"/a.ico", "image/x-icon"}, {"/a.mjs", "text/javascript"}, {"/a.webmanifest", "application/manifest+json"},
+            {"/a.wasm", "application/wasm"}, {"/a.woff2", "font/woff2"}, {"/a.woff", "font/woff"}, {"/a.ttf", "font/ttf"}, {"/a.otf", "font/otf"},
+            {"/a.mp3", "audio/mpeg"}, {"/a.wav", "audio/wav"}, {"/a.ogg", "audio/ogg"}};
+        for (String[] m : more) assertEquals(m[0], m[1], MainActivity.mimeOf(m[0]));
+    }
+
+    void collectAssets(String dir, List<String> out) throws Exception {
+        String[] names = a.getAssets().list(dir);
+        if (names == null || names.length == 0) { out.add(dir); return; }          // 파일(빈 폴더는 APK에 들어가지 않는다)
+        for (String n : names) collectAssets(dir + "/" + n, out);
+    }
+
+    /** APK에 실린 웹 앱 파일을 하나도 빠짐없이 요청해 본다: 모두 같은 내용으로, 브라우저가 알아보는 종류로 나와야 한다. */
+    @Test
+    public void everyShippedAssetIsServedWithAKnownType() throws Exception {
+        List<String> files = new ArrayList<String>();
+        collectAssets("www", files);
+        assertTrue(files.toString(), files.contains("www/index.html"));
+        for (String f : files) {
+            Uri.Builder b = Uri.parse(ORIGIN).buildUpon();
+            for (String seg : f.substring("www/".length()).split("/")) b.appendPath(seg);   // 빈칸이나 한글 이름은 %로 바뀐다
+            WebResourceResponse r = client().shouldInterceptRequest(a.web, new Fakes.Request(b.build().toString(), false));
+            assertEquals(f, OK, r.getStatusCode());
+            assertArrayEquals(f, asset(f), readAll(r.getData()));
+            String lower = f.toLowerCase(java.util.Locale.ROOT);
+            boolean dataFile = lower.endsWith(".cube") || lower.endsWith(".bin");           // fetch로 읽는 자료 파일은 종류가 없어도 된다
+            assertTrue("WebView가 종류를 모르는 파일이에요(MainActivity.mimeOf에 더해야 해요): " + f,
+                    dataFile || !"application/octet-stream".equals(r.getMimeType()));
+        }
     }
 
     @Test
@@ -354,17 +393,43 @@ public class MainActivitySmokeTest {
         assertNull(got3.get(0));
     }
 
+    /**
+     * WebView 엔진(크로미움의 WebViewContentsClientAdapter)이 onShowFileChooser를 부르는 방식: 앱이 false를 돌려주면
+     * 엔진이 같은 통로에 직접 null로 답하고, 한 통로에 답이 두 번 오면 IllegalStateException을 던진다(UI 스레드라 앱이 죽는다).
+     */
+    static final class EngineChooserCall implements ValueCallback<Uri[]> {
+        final List<Uri[]> got = new ArrayList<Uri[]>();
+        @Override public void onReceiveValue(Uri[] v) {
+            if (!got.isEmpty()) throw new IllegalStateException("showFileChooser result was already called");
+            got.add(v);
+        }
+    }
+
+    boolean engineShowFileChooser(EngineChooserCall call, String... accept) {
+        boolean handled = chrome().onShowFileChooser(a.web, call, new Fakes.Chooser(accept));
+        if (!handled) call.onReceiveValue(null);
+        return handled;
+    }
+
     @Test
+    @Config(shadows = EngineParseResult.class)
     public void nothingOnTheDeviceCanOpenLinksOrPickFiles() {
         app().checkActivities(true);                                  // 받아 줄 앱이 하나도 없는 기기
         assertTrue("예외 없이 삼킨다", client().shouldOverrideUrlLoading(a.web, new Fakes.Request("https://example.com/page")));
-        final List<Uri[]> got = new ArrayList<Uri[]>();
-        assertFalse(chrome().onShowFileChooser(a.web, new ValueCallback<Uri[]>() {
-            @Override public void onReceiveValue(Uri[] v) { got.add(v); }
-        }, new Fakes.Chooser("image/*")));
+        EngineChooserCall call = new EngineChooserCall();
+        assertTrue("우리가 이미 답했으므로 true. false면 엔진이 한 번 더 답하려다 앱이 죽는다", engineShowFileChooser(call, "image/*"));
+        List<Uri[]> got = call.got;
         assertEquals(1, got.size());
         assertNull(got.get(0));
         assertNull(a.pendingFiles);
+        // 그 뒤에도 다시 고를 수 있어야 한다(받아 줄 앱이 생긴 뒤)
+        app().checkActivities(false);
+        EngineChooserCall again = new EngineChooserCall();
+        assertTrue(engineShowFileChooser(again, "image/*"));
+        assertTrue(again.got.isEmpty());
+        assertSame(again, a.pendingFiles);
+        a.onActivityResult(MainActivity.REQ_FILE, Activity.RESULT_CANCELED, null);
+        assertEquals(1, again.got.size());
         // 우리 번호가 아닌 결과, 기다리는 요청이 없을 때 온 결과: 아무 일도 없어야 한다
         a.onActivityResult(999, Activity.RESULT_OK, null);
         a.onActivityResult(MainActivity.REQ_FILE, Activity.RESULT_OK, null);
@@ -528,6 +593,22 @@ public class MainActivitySmokeTest {
         assertTrue("다른 스레드에서는 바로 답하지 않는다", req.untouched());
         idle();
         assertArrayEquals(new String[] {VIDEO}, req.grants.get(0));
+    }
+
+    @Test
+    public void permissionRequestOnAClosingScreenIsDeniedWithoutADialog() {
+        MainActivity.Chrome c = chrome();
+        a.finish();
+        Fakes.Perm closing = new Fakes.Perm(ORIGIN, VIDEO);
+        c.onPermissionRequest(closing);
+        assertEquals(1, closing.denies);
+        assertTrue(closing.grants.isEmpty());
+        assertNull(a.pendingPerm);
+        controller.pause().stop().destroy();
+        Fakes.Perm closed = new Fakes.Perm(ORIGIN, VIDEO, AUDIO);
+        c.onPermissionRequest(closed);
+        assertEquals(1, closed.denies);
+        assertNull("닫힌 화면에서는 시스템 권한 창을 띄우지 않는다", shadowOf(a).getLastRequestedPermission());
     }
 
     @Test
@@ -704,6 +785,29 @@ public class MainActivitySmokeTest {
         media.updateThrows = true;
         assertEquals("error", b.close(d));
         assertTrue(media.row(3).deleted);
+        media.updateThrows = false;
+
+        // 줄은 만들어졌는데 파일을 열지 못한 경우: 보이지 않는 임시 줄이 남지 않게 지운다
+        media.nextOpenThrows = true;
+        assertEquals("", b.open("e.mp4", "video/mp4"));
+        assertEquals(5, media.rows.size());
+        assertTrue(media.row(4).deleted);
+        assertEquals(Arrays.asList(1), media.row(4).pendingHistory);
+
+        // 닫을 때 IOException이 아닌 예외가 나도 브리지 호출이 예외를 던지지 않는다
+        media.nextStreamFailsCloseHard = true;
+        String f = b.open("f.jpg", "image/jpeg");
+        assertTrue(b.cancel(f));
+        assertTrue(media.row(5).deleted);
+        media.nextStreamFailsCloseHard = true;
+        String g = b.open("g.mp4", "video/mp4");
+        assertEquals("error", b.close(g));
+        assertTrue(media.row(6).deleted);
+        // 실패가 이어져도 다음 저장은 된다
+        String ok = b.open("h.jpg", "image/jpeg");
+        assertTrue(b.write(ok, b64("fine")));
+        assertEquals("saved", b.close(ok));
+        assertEquals("fine", media.row(7).text());
     }
 
     // ------------------------------------------------------------------ 브리지: 화면 켜 두기, 방향 고정, 막대 색
@@ -756,7 +860,12 @@ public class MainActivitySmokeTest {
         assertEquals(color, w.getNavigationBarColor());
         assertEquals(color, sweb().getBackgroundColor());
         assertEquals(light ? LIGHT_FLAGS : 0, w.getDecorView().getSystemUiVisibility() & LIGHT_FLAGS);
-        if (Build.VERSION.SDK_INT >= 30) assertEquals(light ? Api30.BOTH : 0, Api30.lightAppearance(w));
+        if (Build.VERSION.SDK_INT >= 30) {
+            // API 30은 창 속성이 바뀔 때(화면 켜 두기 등) WindowInsetsController로 정한 값을 잊고 위의 옛 플래그로 돌아간다(안드로이드 11의 알려진 동작,
+            // AndroidX도 그래서 둘 다 맞춘다). 그래서 "컨트롤러가 같은 값을 말하거나, 아무 값도 말하지 않고 옛 플래그가 맞거나" 둘 중 하나면 된다.
+            int ap = Api30.lightAppearance(w);
+            assertTrue("WindowInsetsController 값이 옛 플래그와 어긋나요: " + ap, ap == (light ? Api30.BOTH : 0) || ap == 0);
+        }
     }
 
     @Test
@@ -1028,6 +1137,106 @@ public class MainActivitySmokeTest {
         b.setBars("#ffffff", true);
         assertEquals("닫힌 브리지는 새 파일을 열지 않는다", "", b.open("late.jpg", "image/jpeg"));
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(MainActivity.BACK_TIMEOUT_MS + 100));
+    }
+
+    @Test
+    public void destroySurvivesStreamsThatFailHard() {
+        WebView old = a.web;
+        MainActivity.Bridge b = bridge();
+        media.nextStreamFailsCloseHard = true;
+        String photo = b.open("a.jpg", "image/jpeg");
+        assertTrue(b.write(photo, b64("half a photo")));
+        media.nextStreamFailsCloseHard = true;
+        String clip = b.open("b.mp4", "video/mp4");
+        assertTrue(b.write(clip, b64("fragments")));
+        String clip2 = b.open("c.mp4", "video/mp4");
+        assertTrue(b.write(clip2, b64("more fragments")));
+        controller.pause().stop().destroy();                         // 예외가 새어 나오면 여기서 시험이 실패한다
+        assertTrue("정리 중에 예외가 나도 WebView는 닫는다", shadowOf(old).wasDestroyCalled());
+        assertNull(a.web);
+        assertTrue(media.row(0).deleted);
+        assertTrue("닫지 못한 동영상은 지운다", media.row(1).deleted);
+        assertEquals("앞의 것이 실패해도 나머지는 마무리한다", Arrays.asList(1, 0), media.row(2).pendingHistory);
+        assertFalse(media.row(2).deleted);
+    }
+
+    @Test
+    public void attributionLinkOnAClosingScreenDoesNothing() {
+        MainActivity.Renderer c = client();
+        a.finish();
+        ShadowAlertDialog.reset();
+        assertTrue(c.shouldOverrideUrlLoading(a.web, new Fakes.Request(ORIGIN + "luts/ATTRIBUTION.txt")));
+        idle();
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
+    }
+
+    // ------------------------------------------------------------------ 페이지가 스스로 새로 고칠 때
+
+    @Test
+    public void reloadingThePageTurnsOffWhatTheOldDocumentLeftOn() {
+        final MainActivity.Bridge b = bridge();
+        b.keepAwake(true);
+        b.lockOrientation(true);
+        b.setShutterKeys(true);
+        b.setBars("#F4EFE6", true);
+        idle();
+        assertTrue(keepScreenOn() && a.shutterKeys && a.orientationLocked);
+        String clip = b.open("clip.mp4", "video/mp4");
+        assertTrue(b.write(clip, b64("first")));
+        Fakes.Perm req = new Fakes.Perm(ORIGIN, VIDEO);
+        chrome().onPermissionRequest(req);
+
+        // 문서가 아닌 요청(이미지, fetch)은 아무것도 되돌리지 않는다
+        onBridgeThread(new Runnable() {
+            @Override public void run() {
+                client().shouldInterceptRequest(a.web, new Fakes.Request(ORIGIN + "luts/sample.png", true));
+                client().shouldInterceptRequest(a.web, new Fakes.Request(ORIGIN + "index.html", false));
+                client().shouldInterceptRequest(a.web, new Fakes.Request("https://example.com/index.html", true));
+            }
+        });
+        idle();
+        assertTrue(keepScreenOn() && a.shutterKeys && a.orientationLocked);
+
+        // 문서 요청은 WebView의 백그라운드 스레드에서 온다. 되돌리기는 UI 스레드에서, 새 문서의 호출보다 먼저 일어난다.
+        onBridgeThread(new Runnable() {
+            @Override public void run() {
+                client().shouldInterceptRequest(a.web, new Fakes.Request(ORIGIN + "index.html", true));
+                b.setShutterKeys(true);                              // 새 문서가 곧바로 다시 켠 것은 남아야 한다
+            }
+        });
+        assertTrue("UI 스레드로 넘어가기 전", keepScreenOn());
+        idle();
+        assertFalse(keepScreenOn());
+        assertFalse(a.orientationLocked);
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, a.getRequestedOrientation());
+        assertTrue("새 문서가 켠 것은 그대로", a.shutterKeys);
+        intercept(ORIGIN);
+        idle();
+        assertFalse(a.shutterKeys);
+        // 막대 색, 저장 중인 파일, 기다리는 권한 요청은 건드리지 않는다
+        assertBars(0xFFF4EFE6, true);
+        assertTrue(b.write(clip, b64(" second")));
+        assertEquals("saved", b.close(clip));
+        assertEquals("first second", media.only().text());
+        assertSame(req, a.pendingPerm);
+        assertTrue(req.untouched());
+        assertSame(b, a.bridge);
+    }
+
+    @Test
+    public void firstPageLoadTouchesNothing() {
+        intercept(ORIGIN + "index.html");
+        idle();
+        assertFalse(keepScreenOn());
+        assertFalse(a.shutterKeys);
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, a.getRequestedOrientation());
+        assertBars(0xFF141413, false);
+        // 화면이 닫힌 뒤에 도착한 문서 요청: 예외 없이 무시
+        MainActivity.Renderer c = client();
+        WebView w = a.web;
+        controller.pause().stop().destroy();
+        c.shouldInterceptRequest(w, new Fakes.Request(ORIGIN + "index.html"));
+        idle();
     }
 
     // ------------------------------------------------------------------ 렌더러가 죽었을 때

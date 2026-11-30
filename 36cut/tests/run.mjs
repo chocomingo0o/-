@@ -21,13 +21,43 @@ const { chromium } = loadPlaywright();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WWW = path.join(ROOT, 'www');
 const SHOTS = process.env.FILM36_SHOTS || '/tmp/claude-0/-home-user--/36b12890-5944-53f9-927e-1879bc113a09/scratchpad/ui/shots';
-fs.mkdirSync(SHOTS, { recursive: true });
+const WORK = process.env.FILM36_WORK || path.join(path.dirname(SHOTS), 'work');   // 가짜 카메라 장면과 녹화한 파일을 두는 곳(저장소 밖)
+const ONLY = process.env.FILM36_ONLY ? new RegExp(process.env.FILM36_ONLY) : null;   // 일부 묶음만 돌릴 때: FILM36_ONLY='video|photo'
+const want = tag => !ONLY || ONLY.test(tag);
+fs.mkdirSync(SHOTS, { recursive: true }); fs.mkdirSync(WORK, { recursive: true });
+
+/* ---------- 가짜 카메라에 보여 줄 장면 ---------- */
+// 크로미움의 기본 가짜 카메라는 초록 한 가지 색이라 필름 색이 입혀졌는지 가릴 수 없다.
+// ffmpeg로 하늘, 풀밭, 색 조각이 있는 1280×960 장면을 만들어 카메라 영상으로 넣는다(--use-file-for-fake-video-capture).
+// 맨 아래의 빨간 조각만 옆으로 움직이고 나머지는 멈춰 있어서, 자리마다 정해진 색으로 구도와 필름 색을 확인할 수 있다
+const SCENE = path.join(WORK, 'scene.mjpeg');
+const SCENE_W = 1280, SCENE_H = 960;
+const PATCH = { house: [260, 660], skin: [580, 620], black: [745, 620], white: [915, 655], grey: [1065, 655], sun: [1005, 195], grass: [1180, 800], sky: [400, 150] };   // 조각 가운데(px)
+function makeScene() {
+  if (fs.existsSync(SCENE) && fs.statSync(SCENE).size > 100000) return;
+  const box = (x, y, w, h, c) => `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:color=0x${c}:t=fill`;
+  const bg = ['[0:v]' + box(0, 640, 1280, 320, '3d6b35'), box(120, 420, 260, 360, 'b5523a'), box(160, 470, 70, 90, 'f3ead2'), box(520, 560, 120, 120, 'e8b796'),
+    box(700, 520, 90, 200, '1c1c1e'), box(860, 600, 110, 110, 'f5f5f0'), box(1010, 600, 110, 110, '808080'), box(930, 120, 150, 150, 'fff2b0')].join(',') + '[bg]';
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', `gradients=s=${SCENE_W}x${SCENE_H}:c0=0x27508f:c1=0xf2c98a:x0=0:y0=0:x1=0:y1=${SCENE_H}:d=3:speed=0.00001:r=20`,
+    '-f', 'lavfi', '-i', 'color=c=0xd03030:s=60x40:r=20',
+    '-filter_complex', `${bg};[bg][1:v]overlay=x='40+mod(n*12\\,1100)':y=880:shortest=1`,
+    '-t', '3', '-c:v', 'mjpeg', '-q:v', '3', '-pix_fmt', 'yuvj420p', SCENE]);
+}
+makeScene();
 
 /* ---------- 작은 정적 서버 ---------- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.js': 'text/javascript' };
+// v1.1 빌드(견줄 기준). 작업 폴더에 풀어 둔 APK의 것을 쓰고, 없으면 저장소 기록에서 꺼낸다(v1.1을 그대로 들여온 커밋)
+const V11_HTML = (() => {
+  try { return fs.readFileSync(process.env.FILM36_V11 || '/tmp/claude-0/-home-user--/36b12890-5944-53f9-927e-1879bc113a09/scratchpad/apk/assets/www/index.html'); } catch { /* 다음 방법으로 */ }
+  try { return execFileSync('git', ['-C', ROOT, 'show', '5fb7a14:36cut/www/index.html'], { maxBuffer: 64 * 1024 * 1024 }); } catch { return null; }
+})();
 const server = http.createServer((q, r) => {
-  const rel = decodeURIComponent(q.url.split('?')[0]);
+  let rel = decodeURIComponent(q.url.split('?')[0]);
   if (rel === '/favicon.ico') { r.writeHead(204); r.end(); return; }
+  if (rel === '/v11/index.html') { if (V11_HTML) { r.writeHead(200, { 'content-type': TYPES['.html'] }); r.end(V11_HTML); } else { r.writeHead(404); r.end(); } return; }
+  if (rel.startsWith('/v11/')) rel = rel.slice(4);   // v1.1도 같은 LUT 파일을 씀
   const p = path.join(WWW, rel.endsWith('/') ? rel + 'index.html' : rel);
   if (!p.startsWith(WWW)) { r.writeHead(403); r.end(); return; }
   fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': TYPES[path.extname(p)] || 'application/octet-stream' }); r.end(d); } });
@@ -48,35 +78,137 @@ async function check(name, fn) {
 const must = (cond, msg) => { if (!cond) throw new Error(msg); };
 
 /* ---------- 브라우저 ---------- */
-const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-// 가짜 안드로이드 브리지: 저장한 파일과 앱에 보낸 신호를 window.__saved, __bars, __keys에 적어 둔다
-function fakeBridge([mode, theme]) {
+const GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + SCENE, ...GL_ARGS] });
+// 가짜 안드로이드 브리지: 저장한 파일과 앱에 보낸 신호를 window.__saved, __bars, __keys, __calls 등에 적어 둔다.
+// 장치 요청(getUserMedia), 녹화기가 내놓은 조각, 만들어진 Blob 주소도 적어 두어 카메라 엔진이 한 일을 밖에서 확인한다
+function fakeBridge([mode, theme, bridge, extra]) {
   try {
-    if (!localStorage.getItem('film36.settings')) localStorage.setItem('film36.settings', JSON.stringify({ mode }));
+    if (!localStorage.getItem('film36.settings')) localStorage.setItem('film36.settings', JSON.stringify({ mode, ...(extra && extra.settings || {}) }));
     if (theme && !localStorage.getItem('film36.theme')) localStorage.setItem('film36.theme', JSON.stringify(theme));
+    for (const [k, v] of Object.entries(extra && extra.store || {})) if (!localStorage.getItem('film36.' + k)) localStorage.setItem('film36.' + k, JSON.stringify(v));
   } catch { /* 저장소를 못 쓰면 기본값으로 */ }
+  window.__gum = []; window.__streams = []; window.__rec = []; window.__blobs = []; window.__rejections = [];
+  window.addEventListener('unhandledrejection', e => window.__rejections.push(String(e.reason && e.reason.message || e.reason)));
+  const md = navigator.mediaDevices;
+  if (md && md.getUserMedia) {
+    const gum = md.getUserMedia.bind(md);
+    md.getUserMedia = async c => { window.__gum.push(JSON.parse(JSON.stringify(c))); const s = await gum(c); window.__streams.push(s); return s; };
+  }
+  if (window.MediaRecorder) {
+    const MR = window.MediaRecorder;
+    window.MediaRecorder = class extends MR {
+      constructor(stream, opt) { super(stream, opt); const log = { opt, mime: this.mimeType, tracks: stream.getTracks().map(t => t.kind), chunks: [] }; window.__rec.push(log); this.addEventListener('dataavailable', e => { if (e.data && e.data.size) log.chunks.push(e.data); }); }
+    };
+    window.MediaRecorder.isTypeSupported = t => MR.isTypeSupported(t);
+  }
+  window.__takePhoto = 0;
+  if (window.ImageCapture) { const tp = ImageCapture.prototype.takePhoto; ImageCapture.prototype.takePhoto = function (...a) { window.__takePhoto++; return tp.apply(this, a); }; }
+  const mk = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = o => { if (o instanceof Blob) window.__blobs.push({ type: o.type, size: o.size }); return mk(o); };
+  if (!bridge) return;
   const files = {}; let seq = 0;
-  window.__saved = []; window.__bars = []; window.__keys = [];
+  window.__saved = []; window.__bars = []; window.__keys = []; window.__calls = []; window.__awake = []; window.__orient = []; window.__failWrite = false;
   window.Film36Android = {
-    open(name, mime) { const id = 'f' + (++seq); files[id] = { name, mime, parts: [] }; return id; },
-    write(id, b64) { if (!files[id]) return false; files[id].parts.push(b64); return true; },
-    close(id) { const f = files[id]; if (!f) return 'no-file'; window.__saved.push(f); return 'saved'; },
+    open(name, mime) { const id = 'f' + (++seq); files[id] = { id, name, mime, parts: [] }; window.__calls.push(['open', id]); return id; },
+    write(id, b64) { window.__calls.push(['write', id, b64.length]); if (!files[id] || window.__failWrite) return false; files[id].parts.push(b64); return true; },
+    close(id) { window.__calls.push(['close', id]); const f = files[id]; if (!f) return 'no-file'; delete files[id]; window.__saved.push(f); return 'saved'; },
+    cancel(id) { window.__calls.push(['cancel', id]); delete files[id]; },
     setBars(color, light) { window.__bars.push([color, light]); },
     setShutterKeys(on) { window.__keys.push(on); },
-    keepAwake() {}, lockOrientation() {}
+    keepAwake(on) { window.__awake.push(on); }, lockOrientation(on) { window.__orient.push(on); }
   };
 }
-async function open({ width = 412, height = 915, mode = 'camera', theme = '', dsf = 1, bridge = true } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dsf, permissions: ['camera', 'microphone'], hasTouch: width < 900 });
-  if (bridge) await ctx.addInitScript(fakeBridge, [mode, theme]);
-  else await ctx.addInitScript(([mode, theme]) => { if (!localStorage.getItem('film36.settings')) localStorage.setItem('film36.settings', JSON.stringify({ mode })); if (theme) localStorage.setItem('film36.theme', JSON.stringify(theme)); }, [mode, theme]);
+// extra: { settings, store }로 처음 저장값을 넣어 둘 수 있고, init으로 앱보다 먼저 돌 스크립트를 더할 수 있다
+async function open({ width = 412, height = 915, mode = 'camera', theme = '', dsf = 1, bridge = true, extra = null, init = null, from = browser, permissions = ['camera', 'microphone'], url = URL0 } = {}) {
+  const ctx = await from.newContext({ viewport: { width, height }, deviceScaleFactor: dsf, permissions, hasTouch: width < 900 });
+  await ctx.addInitScript(fakeBridge, [mode, theme, bridge, extra]);
+  if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
-  await page.goto(URL0);
+  await page.goto(url);
   await page.waitForFunction(() => document.querySelector('.app').dataset.mode && document.querySelectorAll('#strip .film').length > 0);
   return { ctx, page, errors };
+}
+// 콘솔 오류, 잡지 못한 예외, 처리하지 않은 약속 거절이 하나도 없어야 함
+async function clean(page, errors) {
+  const rej = await page.evaluate(() => window.__rejections || []);
+  must(!errors.length && !rej.length, [...errors, ...rej.map(r => '처리하지 않은 거절: ' + r)].join(' | '));
+}
+
+/* ---------- 카메라 화면을 읽는 도구 ---------- */
+const camLive = (page, ms = 12000) => page.waitForFunction(() => { const c = document.querySelector('#camHost canvas'); return c && c.width > 2 && document.querySelector('#camMsg').hidden; }, null, { timeout: ms });
+// 카메라 캔버스의 지금 그림(film)과 같은 순간의 카메라 영상을 같은 구도로 자른 것(raw)을 32칸 격자의 평균색으로 돌려준다.
+// WebGL 캔버스는 화면에 내보낸 뒤에는 픽셀이 비므로, 앱이 장면을 그린 바로 뒤(같은 영상 장면 알림 안)에 읽는다. s는 칸마다 밝기의 표준편차(입자 세기)
+const camGrab = (page, zoom = 1) => page.evaluate(zoom => new Promise((res, rej) => {
+  const v = document.querySelector('body > video'), c = document.querySelector('#camHost canvas');
+  if (!v || !c) { rej(new Error('카메라 그림이 없어요')); return; }
+  const timer = setTimeout(() => rej(new Error('카메라 장면이 오지 않아요')), 6000);
+  v.requestVideoFrameCallback(() => {
+    clearTimeout(timer);
+    const w = c.width, h = c.height, sw = v.videoWidth, sh = v.videoHeight, nx = 32, ny = Math.max(1, Math.round(32 * h / w));
+    const A = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); A.drawImage(c, 0, 0);
+    let cw = sw, ch = sh; if (sw / sh > w / h) cw = sh * w / h; else ch = sw * h / w;
+    cw /= zoom; ch /= zoom;
+    const B = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); B.imageSmoothingQuality = 'high';
+    B.drawImage(v, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, w, h);
+    const stat = ctx => {
+      const d = ctx.getImageData(0, 0, w, h).data, m = [], s = [];
+      for (let gy = 0; gy < ny; gy++) for (let gx = 0; gx < nx; gx++) {
+        const x0 = Math.floor(gx * w / nx), x1 = Math.floor((gx + 1) * w / nx), y0 = Math.floor(gy * h / ny), y1 = Math.floor((gy + 1) * h / ny);
+        let r = 0, g = 0, b = 0, l = 0, l2 = 0, n = 0;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4, L = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; r += d[i]; g += d[i + 1]; b += d[i + 2]; l += L; l2 += L * L; n++; }
+        m.push(r / n, g / n, b / n); s.push(Math.sqrt(Math.max(0, l2 / n - (l / n) * (l / n))));
+      }
+      return { m, s };
+    };
+    // 멈춰 있는 회색 하늘 한 자리의 픽셀 그대로(입자가 장면마다 바뀌는지 볼 때 씀)
+    const px = Array.from(A.getImageData(Math.floor(w * 0.3), Math.floor(h * 0.12), 12, 12).data);
+    res({ w, h, sw, sh, nx, ny, film: stat(A), raw: stat(B), px });
+  });
+}), zoom);
+const gridDiff = (a, b) => { let d = 0; for (let i = 0; i < a.m.length; i++) d += Math.abs(a.m[i] - b.m[i]); return d / a.m.length; };
+// 격자에서 그림 안의 자리(0~1)에 해당하는 칸의 평균색
+const gridAt = (G, st, u, v) => { const i = (Math.min(G.ny - 1, Math.floor(v * G.ny)) * G.nx + Math.min(G.nx - 1, Math.floor(u * G.nx))) * 3; return [st.m[i], st.m[i + 1], st.m[i + 2]]; };
+const median = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+const grabUntil = async (page, ok, ms = 8000, zoom = 1) => { const t0 = Date.now(); let g; do { g = await camGrab(page, zoom); if (ok(g)) return g; await page.waitForTimeout(150); } while (Date.now() - t0 < ms); return g; };
+const pickFilm = (page, id) => page.click(`#strip .film[data-id="${id}"] .film-pick`);
+const toastText = page => page.evaluate(() => { const t = document.querySelector('#toast'); return t && !t.hidden ? t.textContent : ''; });
+// 가짜 브리지가 받은 파일을 Node 쪽 Buffer로 가져옴
+async function savedBuf(page, i = -1) {
+  const s = await page.evaluate(i => { const f = window.__saved.at(i); return f ? { id: f.id, name: f.name, mime: f.mime, parts: f.parts } : null; }, i);
+  return s && { id: s.id, name: s.name, mime: s.mime, partLens: s.parts.map(p => p.length), buf: Buffer.concat(s.parts.map(p => Buffer.from(p, 'base64'))) };
+}
+const waitSavedN = (page, n, ms = 25000) => page.waitForFunction(n => window.__saved.length >= n, n, { timeout: ms });
+// JPEG 등 그림 파일을 브라우저에서 풀어 크기와 격자 평균색을 얻음
+const imgStat = (page, buf, mime) => page.evaluate(async ([b64, mime]) => {
+  const bmp = await createImageBitmap(await (await fetch(`data:${mime};base64,${b64}`)).blob()), w = bmp.width, h = bmp.height, nx = 32, ny = Math.max(1, Math.round(32 * h / w));
+  const x = new OffscreenCanvas(w, h).getContext('2d'); x.drawImage(bmp, 0, 0);
+  const d = x.getImageData(0, 0, w, h).data, m = [];
+  for (let gy = 0; gy < ny; gy++) for (let gx = 0; gx < nx; gx++) {
+    const x0 = Math.floor(gx * w / nx), x1 = Math.floor((gx + 1) * w / nx), y0 = Math.floor(gy * h / ny), y1 = Math.floor((gy + 1) * h / ny);
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let y = y0; y < y1; y += 2) for (let xx = x0; xx < x1; xx += 2) { const i = (y * w + xx) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    m.push(r / n, g / n, b / n);
+  }
+  return { w, h, nx, ny, m };
+}, [buf.toString('base64'), mime]);
+// 녹화한 파일을 ffprobe로 살핌. 길이는 조각 난 MP4에서도 나오도록 마지막 꾸러미의 시각으로 잼
+function probe(file) {
+  const j = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-count_packets', '-of', 'json', file], { encoding: 'utf8' }));
+  const v = j.streams.find(s => s.codec_type === 'video'), a = j.streams.find(s => s.codec_type === 'audio');
+  const pts = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim().split(/\s+/).map(Number).filter(Number.isFinite);
+  const dur = pts.length ? Math.max(...pts) - Math.min(...pts) : 0;
+  return { format: j.format.format_name, v, a, dur, frames: pts.length };
+}
+// 동영상의 장면마다 빨간 집 자리의 (빨강 - 파랑) 값을 얻음. 색 필름이면 크고 흑백 필름이면 0에 가까움
+function videoChroma(file, u, v) {
+  const W = 64, H = 36, raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `scale=${W}:${H}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 256 * 1024 * 1024 });
+  const out = [], n = Math.floor(raw.length / (W * H * 3)), x = Math.floor(u * W), y = Math.floor(v * H);
+  for (let f = 0; f < n; f++) { const i = f * W * H * 3 + (y * W + x) * 3; out.push(raw[i] - raw[i + 2]); }
+  return out;
 }
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
 // 캔버스 픽셀을 성기게 훑어 만든 지문. 그림이 바뀌었는지 볼 때 쓴다
@@ -124,10 +256,10 @@ async function makeJpeg(page, w, h) {
 }
 
 /* ================= 시험 ================= */
-await check('빌드 결과가 src와 같음', async () => { execFileSync('node', [path.join(ROOT, 'tools', 'build.mjs'), '--check'], { encoding: 'utf8' }); });
+if (want('build')) await check('빌드 결과가 src와 같음', async () => { execFileSync('node', [path.join(ROOT, 'tools', 'build.mjs'), '--check'], { encoding: 'utf8' }); });
 
 /* ---- 찍기 화면 ---- */
-{
+if (want('shell-camera')) {
   const { ctx, page, errors } = await open({ mode: 'camera', dsf: 2 });
   await check('찍기 화면으로 시작하고 콘솔 오류가 없음', async () => {
     must(await page.evaluate(() => document.querySelector('.app').dataset.mode) === 'camera', '찍기 화면이 아니에요');
@@ -146,7 +278,7 @@ await check('빌드 결과가 src와 같음', async () => { execFileSync('node',
     must((await page.evaluate(() => window.__keys)).at(-1) === true, '볼륨 키 셔터 신호가 켜지지 않았어요');
   });
   await shot(page, 'phone-camera.png');
-  await check('찍기 화면: 비율, 타이머, 종류, 다이얼, 초점 표시가 동작함', async () => {
+  await check('찍기 화면: 비율, 타이머, 종류, 다이얼이 동작함', async () => {
     await page.click('#camAspect'); must(await page.locator('#camAspect').innerText() === '9:16', '비율이 9:16으로 바뀌지 않았어요');
     await page.click('#camAspect'); await page.click('#camAspect'); await page.click('#camAspect');
     must(await page.locator('#camAspect').innerText() === '3:4', '비율이 한 바퀴 돌아 3:4로 오지 않았어요');
@@ -164,8 +296,8 @@ await check('빌드 결과가 src와 같음', async () => { execFileSync('node',
     must((await page.locator('#camDialVal').innerText()).startsWith('+0.1'), '노출 보정 값이 +0.1이 아니에요');
     await page.keyboard.press('ArrowLeft'); await page.click('#camEvBtn');
     const vb = await page.locator('#viewport').boundingBox();
-    await page.mouse.click(vb.x + vb.width / 2, vb.y + vb.height / 2);
-    await page.waitForSelector('#camFocus:not([hidden])', { timeout: 2000 });
+    await page.mouse.click(vb.x + vb.width / 2, vb.y + vb.height / 2); await settle(page, 300);
+    must(await page.evaluate(() => document.querySelector('#camFocus').hidden), '초점을 옮길 수 없는 카메라인데 초점 표시가 떴어요');   // 초점을 옮기는 경우는 아래 기기 조작 시험에서 봄
     await page.click('#btnKindVideo');
     await page.waitForFunction(() => document.querySelector('.app').dataset.kind === 'video' && !document.querySelector('#camQuality').hidden);
     must(await page.locator('#camAspect').innerText() === '9:16', '동영상 기본 비율이 9:16이 아니에요');
@@ -241,7 +373,7 @@ await check('빌드 결과가 src와 같음', async () => { execFileSync('node',
 }
 
 /* ---- 현상소 화면 ---- */
-{
+if (want('shell-photo')) {
   const { ctx, page, errors } = await open({ mode: 'photo', dsf: 2 });
   await check('현상소 화면으로 시작하고 콘솔 오류가 없음, 예시 장면이 보임', async () => {
     must(await page.evaluate(() => document.querySelector('.app').dataset.mode) === 'photo', '현상소 화면이 아니에요');
@@ -350,7 +482,7 @@ await check('빌드 결과가 src와 같음', async () => { execFileSync('node',
 }
 
 /* ---- v1.1부터 있던 기능이 새 뼈대에서도 그대로 도는지(넓은 화면: 조절 패널이 늘 보임) ---- */
-{
+if (want('shell-wide')) {
   const lutReqs = [];
   const { ctx, page, errors } = await open({ width: 1280, height: 800, mode: 'photo' });
   page.on('request', q => { if (q.url().includes('/luts/')) lutReqs.push(q.url()); });
@@ -475,8 +607,600 @@ await check('빌드 결과가 src와 같음', async () => { execFileSync('node',
   await ctx.close();
 }
 
+/* ================= 카메라 엔진(명세 6장) ================= */
+const luma = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const lumaAt = (g, st, u, v) => luma(gridAt(g, st, u, v));
+const chromaAt = (g, st, u, v) => { const c = gridAt(g, st, u, v); return c[0] - c[2]; };   // 빨강 - 파랑. 빨간 집 자리에서 색 필름이면 크고 흑백이면 0 근처
+const UV = (name, x0 = 0, y0 = 0, cw = SCENE_W, ch = SCENE_H) => [(PATCH[name][0] - x0) / cw, (PATCH[name][1] - y0) / ch];   // 잘라 낸 틀 안에서의 자리(0~1)
+const cropOf = ar => { const cw = Math.min(SCENE_W, SCENE_H * ar), ch = Math.min(SCENE_H, SCENE_W / ar); return [(SCENE_W - cw) / 2, (SCENE_H - ch) / 2, cw, ch]; };
+// 풀밭의 멈춰 있는 줄(색 조각과 움직이는 조각을 피한 자리)에서 잰 입자 세기
+const grassNoise = g => { const s = []; for (let gy = 0; gy < g.ny; gy++) { const v = (gy + 0.5) / g.ny; if (v > 0.84 && v < 0.905) for (let gx = 0; gx < g.nx; gx++) s.push(g.film.s[gy * g.nx + gx]); } return median(s); };
+const pxDiff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const recState = page => page.evaluate(() => document.querySelector('.app').dataset.rec);
+const waitRec = (page, v, ms = 15000) => page.waitForFunction(v => document.querySelector('.app').dataset.rec === v, v, { timeout: ms });
+const waitToast = (page, re, ms = 8000) => page.waitForFunction(src => { const t = document.querySelector('#toast'); return t && !t.hidden && new RegExp(src).test(t.textContent); }, re.source, { timeout: ms });
+const tracksEnded = page => page.evaluate(() => window.__streams.every(s => s.getTracks().every(t => t.readyState === 'ended')));
+const idle = page => page.waitForFunction(() => !document.querySelector('#btnShutter').classList.contains('busy') && !document.querySelector('#camAspect').disabled, null, { timeout: 20000 });
+const fileExt = f => (f.mime === 'video/mp4' ? '.mp4' : '.webm');
+
+/* ---- 실시간 화면 ---- */
+if (want('live')) {
+  const { ctx, page, errors } = await open({ mode: 'camera' });
+  await check('실시간 화면: 필름마다 픽셀이 다르고 카메라 영상 그대로도 아님', async () => {
+    await camLive(page);
+    const a = await grabUntil(page, g => gridDiff(g.film, g.raw) > 4);
+    must(a.sw === SCENE_W && a.sh === SCENE_H, `카메라 영상 크기 ${a.sw}x${a.sh}`);
+    must(gridDiff(a.film, a.raw) > 4, '필름을 입힌 화면이 카메라 영상과 같아요');
+    must(chromaAt(a, a.raw, ...UV('house')) > 60, '시험 장면의 빨간 집이 제자리에 없어요');
+    await pickFilm(page, 'ilford-hp5-plus-400');
+    const b = await grabUntil(page, g => Math.abs(chromaAt(g, g.film, ...UV('house'))) < 14);
+    must(Math.abs(chromaAt(b, b.film, ...UV('house'))) < 14, '흑백 필름인데 빨간 집에 색이 남았어요');
+    must(gridDiff(a.film, b.film) > 6, '필름을 바꿨는데 화면이 그대로예요');
+    await pickFilm(page, 'kodak-ektar-100');
+    const c = await grabUntil(page, g => chromaAt(g, g.film, ...UV('house')) > 40);
+    must(chromaAt(c, c.film, ...UV('house')) > 40 && gridDiff(c.film, a.film) > 1.2, '엑타와 포트라의 화면이 같아요');
+    must(lumaAt(c, c.film, ...UV('white')) > 170 && lumaAt(c, c.film, ...UV('black')) < 70, '흰 조각과 검은 조각의 밝기가 이상해요');
+    await clean(page, errors);
+    return `${a.w}x${a.h}, 포트라와 흑백의 차이 ${gridDiff(a.film, b.film).toFixed(1)}`;
+  });
+  await check('원본 보기를 누르고 있는 동안은 필름을 입히지 않은 카메라 영상이 보임', async () => {
+    const hb = await page.locator('#camHold').boundingBox();
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down();
+    await page.waitForSelector('#camRawTag:not([hidden])', { timeout: 2000 });
+    const g = await grabUntil(page, g => gridDiff(g.film, g.raw) < 2, 4000);
+    await page.mouse.up();
+    must(gridDiff(g.film, g.raw) < 2, `누르고 있는데 카메라 영상과 ${gridDiff(g.film, g.raw).toFixed(2)}만큼 달라요`);
+    await page.waitForFunction(() => document.querySelector('#camRawTag').hidden);
+    const h = await grabUntil(page, g => gridDiff(g.film, g.raw) > 4, 4000);
+    must(gridDiff(h.film, h.raw) > 4, '손을 뗐는데 필름이 다시 입혀지지 않았어요');
+    return `누르는 동안 차이 ${gridDiff(g.film, g.raw).toFixed(2)}, 뗀 뒤 ${gridDiff(h.film, h.raw).toFixed(1)}`;
+  });
+  await check('필름 질감 버튼: 끄면 입자가 사라지고, 켜면 입자가 장면마다 달라짐', async () => {
+    const on1 = await camGrab(page), on2 = await camGrab(page);
+    await page.click('#camTexture');
+    must(await page.getAttribute('#camTexture', 'aria-pressed') === 'false', '질감 버튼이 꺼진 표시가 아니에요');
+    const off1 = await grabUntil(page, g => grassNoise(g) < grassNoise(on1) * 0.5, 4000), off2 = await camGrab(page);
+    must(grassNoise(on1) > 1 && grassNoise(off1) < grassNoise(on1) * 0.5, `입자 세기: 켬 ${grassNoise(on1).toFixed(2)}, 끔 ${grassNoise(off1).toFixed(2)}`);
+    must(pxDiff(on1.px, on2.px) > 1.2, '질감을 켰는데 입자가 장면마다 바뀌지 않아요');
+    must(pxDiff(off1.px, off2.px) < 1.2, '질감을 껐는데 멈춘 장면의 픽셀이 흔들려요');
+    must(gridDiff(off1.film, off1.raw) > 4, '질감을 끄면 색까지 사라져요');
+    must((await page.evaluate(() => JSON.parse(localStorage.getItem('film36.cam')))).texture === false, '질감 설정이 저장되지 않았어요');
+    await page.click('#camTexture');
+    const on3 = await grabUntil(page, g => grassNoise(g) > grassNoise(off1) * 1.8, 4000);
+    must(grassNoise(on3) > grassNoise(off1) * 1.8, '질감을 다시 켰는데 입자가 돌아오지 않았어요');
+    return `입자 세기: 켬 ${grassNoise(on1).toFixed(2)}, 끔 ${grassNoise(off1).toFixed(2)}`;
+  });
+  await check('화면 비율: 3:4, 9:16, 1:1, 16:9가 그림 비율과 구도에 그대로 반영됨', async () => {
+    const AR = { '3:4': 4 / 3, '9:16': 16 / 9, '1:1': 1, '16:9': 9 / 16 };   // 가짜 카메라 영상이 가로로 긴 1280×960이라 틀도 가로로 돈다
+    const seen = [];
+    for (let i = 0; i < 4; i++) {
+      const label = await page.locator('#camAspect').innerText(), ar = AR[label];
+      must(ar, '모르는 비율 이름: ' + label);
+      const g = await grabUntil(page, g => Math.abs(g.w / g.h - ar) < 0.01, 4000);
+      must(Math.abs(g.w / g.h - ar) < 0.01, `${label}: 캔버스가 ${g.w}x${g.h}`);
+      must(Math.max(g.w, g.h) <= 1280 && g.w % 2 === 0 && g.h % 2 === 0, `${label}: 뷰파인더 그림 크기가 한도를 넘거나 홀수예요(${g.w}x${g.h})`);
+      const C = cropOf(ar);
+      const dark = lumaAt(g, g.film, ...UV('black', ...C)), grass = lumaAt(g, g.film, (PATCH.black[0] - C[0]) / C[2], (800 - C[1]) / C[3]);   // 검은 조각과 그 바로 아래 풀밭
+      must(dark < 70 && grass > dark + 20, `${label}: 가운데를 기준으로 자르지 않았어요(검은 조각 ${dark.toFixed(0)}, 풀밭 ${grass.toFixed(0)})`);
+      const shown = await page.evaluate(() => { const c = document.querySelector('#camHost canvas'), r = c.getBoundingClientRect(), s = Math.min(r.width / c.width, r.height / c.height); return [c.width * s, c.height * s, r.width, r.height]; });
+      must(shown[0] <= shown[2] + 0.5 && shown[1] <= shown[3] + 0.5, `${label}: 그림이 뷰파인더를 넘쳐요`);
+      seen.push(`${label}=${g.w}x${g.h}`);
+      await page.click('#camAspect');
+    }
+    must(await page.locator('#camAspect').innerText() === '3:4', '한 바퀴 돌아 3:4로 오지 않았어요');
+    await clean(page, errors);
+    return seen.join(', ');
+  });
+  await check('디지털 줌: 2배로 올리면 가운데가 두 배로 커지고, 휠로도 커짐', async () => {
+    await page.focus('#camDial'); await page.keyboard.press('PageUp');
+    must(+(await page.getAttribute('#camDial', 'aria-valuenow')) === 2, '줌이 2배가 아니에요');
+    // 2배에서는 가운데 640×480만 보인다. 검은 조각(745, 620)은 그 안에서 (0.664, 0.792) 자리로 온다. 1배에서 그 자리는 풀밭
+    const u = (PATCH.black[0] - 320) / 640, v = (PATCH.black[1] - 240) / 480;
+    const z = await grabUntil(page, g => lumaAt(g, g.film, u, v) < 70, 4000, 2);
+    must(lumaAt(z, z.film, u, v) < 70 && lumaAt(z, z.raw, u, v) < 70, '2배 줌인데 검은 조각이 제자리에 없어요');
+    must(Math.abs(z.w / z.h - 4 / 3) < 0.01, '줌을 했더니 그림 비율이 바뀌었어요');
+    await page.keyboard.press('Home');
+    const back = g => lumaAt(g, g.film, ...UV('black')) < 70 && lumaAt(g, g.film, u, v) > lumaAt(g, g.film, ...UV('black')) + 20;
+    const o = await grabUntil(page, back, 4000);
+    must(back(o), '1배로 돌아오지 않았어요');
+    const vb = await page.locator('#viewport').boundingBox();
+    await page.mouse.move(vb.x + vb.width / 2, vb.y + vb.height / 2); await page.mouse.wheel(0, -300);
+    must(+(await page.getAttribute('#camDial', 'aria-valuenow')) > 1.2, '휠로 줌이 커지지 않았어요');
+    await page.focus('#camDial'); await page.keyboard.press('Home');
+  });
+  await check('필름 띠 썸네일이 지금 카메라 화면으로 그려짐', async () => {
+    const t0 = Date.now(); let n = 0;
+    while (Date.now() - t0 < 10000 && (n = await paintedThumbs(page, '#strip')) < 3) await page.waitForTimeout(200);
+    must(n >= 3, `그려진 썸네일 ${n}개`);
+    // 예시 장면이 아니라 카메라 장면이어야 함: 썸네일 아래쪽이 풀밭의 초록
+    const green = await page.evaluate(() => { const c = document.querySelector('#strip .film[data-id="kodak-ektar-100"] canvas'), d = c.getContext('2d').getImageData(170, 110, 8, 8).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } return g > r * 1.15 && g > b * 1.15; });
+    must(green, '썸네일이 카메라 화면으로 만들어지지 않았어요');
+  });
+  await check('그래픽 처리가 끊겼다 돌아오면 카메라 화면과 썸네일이 이어짐', async () => {
+    await page.evaluate(() => { const c = document.querySelector('#camHost canvas'); window.__lose = c.getContext('webgl2').getExtension('WEBGL_lose_context'); window.__lose.loseContext(); });
+    await page.waitForSelector('#glLost', { state: 'attached', timeout: 4000 });
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.__lose.restoreContext());
+    await page.waitForFunction(() => !document.querySelector('#glLost'), null, { timeout: 8000 });
+    const ok = g => gridDiff(g.film, g.raw) > 4 && lumaAt(g, g.film, ...UV('white')) > 170 && chromaAt(g, g.film, ...UV('house')) > 40;
+    const g = await grabUntil(page, ok, 10000);
+    must(ok(g), '돌아온 뒤 카메라 화면이 그려지지 않아요');
+    const t0 = Date.now(); let n = 0;
+    while (Date.now() - t0 < 10000 && (n = await paintedThumbs(page, '#strip')) < 3) await page.waitForTimeout(200);
+    must(n >= 3, `돌아온 뒤 그려진 썸네일 ${n}개`);
+    await clean(page, errors.filter(e => !/CONTEXT_LOST|context lost/i.test(e)));
+  });
+  await ctx.close();
+}
+
+/* ---- 사진 찍기 ---- */
+if (want('photo')) {
+  const { ctx, page, errors } = await open({ mode: 'camera', dsf: 2, extra: { settings: { lookId: 'o-plain' } } });
+  const count = () => page.locator('#shutterCount').innerText();
+  const shoot = async (toastRe = /찍었어요\. 사진첩에 저장했어요\./) => {
+    const n = await page.evaluate(() => window.__saved.length);
+    await page.click('#btnShutter'); await waitSavedN(page, n + 1);
+    if (toastRe) await waitToast(page, toastRe);
+    await idle(page);
+    const f = await savedBuf(page); return { ...f, st: await imgStat(page, f.buf, f.mime) };
+  };
+  await check('사진 찍기: 필름을 입힌 JPEG를 사진첩에 저장하고 컷 수가 줄어듦', async () => {
+    await camLive(page); await grabUntil(page, g => lumaAt(g, g.film, ...UV('white')) > 150);
+    must(await count() === '36' && await page.evaluate(() => document.querySelector('#albumThumb').hidden), '처음 상태가 36컷, 빈 현상소 버튼이 아니에요');
+    const plain = await shoot();
+    must(/^36cut_\d{8}_01\.jpg$/.test(plain.name) && plain.mime === 'image/jpeg', `파일 ${plain.name} ${plain.mime}`);
+    must(plain.buf[0] === 0xFF && plain.buf[1] === 0xD8 && plain.buf.at(-2) === 0xFF && plain.buf.at(-1) === 0xD9, 'JPEG 머리와 꼬리가 달라요');
+    must(plain.st.w === 1280 && plain.st.h === 960, `3:4인데 사진이 ${plain.st.w}x${plain.st.h}`);
+    must(await page.evaluate(() => window.__takePhoto) === 1, '센서 원본으로 찍기인데 takePhoto를 쓰지 않았어요');
+    must(await count() === '35' && await page.evaluate(() => JSON.parse(localStorage.getItem('film36.frameNo'))) === 2, '컷 수가 줄지 않았어요');
+    must(await page.locator('#albumThumb').isVisible(), '현상소 버튼에 방금 찍은 사진이 안 보여요');
+    must(chromaAt(plain.st, plain.st, ...UV('house')) > 50 && lumaAt(plain.st, plain.st, ...UV('white')) > 180 && lumaAt(plain.st, plain.st, ...UV('black')) < 60, '무보정으로 찍은 사진의 색이 장면과 달라요');
+    await pickFilm(page, 'ilford-hp5-plus-400');
+    await grabUntil(page, g => Math.abs(chromaAt(g, g.film, ...UV('house'))) < 14);
+    const bw = await shoot();
+    must(Math.abs(chromaAt(bw.st, bw.st, ...UV('house'))) < 14, `흑백 필름으로 찍었는데 빨간 집에 색이 있어요(${chromaAt(bw.st, bw.st, ...UV('house')).toFixed(0)})`);
+    must(gridDiff(plain.st, bw.st) > 8, '무보정 사진과 흑백 필름 사진이 같아요');
+    must(await count() === '34' && /_02\.jpg$/.test(bw.name), '두 번째 컷 번호가 달라요: ' + bw.name);
+    const calls = await page.evaluate(() => window.__calls.map(c => c[0] + ':' + c[1]));
+    must(calls[0] === 'open:f1' && calls.at(-1) === 'close:f2' && calls.indexOf('close:f1') < calls.indexOf('open:f2'), '저장 순서가 이상해요: ' + calls.join(' '));
+    await pickFilm(page, 'kodak-ektar-100'); await grabUntil(page, g => chromaAt(g, g.film, ...UV('house')) > 40); await settle(page, 3400);
+    await shot(page, 'cam-photo.png');
+    await clean(page, errors);
+    return `${plain.name} ${plain.st.w}x${plain.st.h} ${plain.buf.length}바이트, 빨간 집의 빨강-파랑: 무보정 ${chromaAt(plain.st, plain.st, ...UV('house')).toFixed(0)}, 흑백 ${chromaAt(bw.st, bw.st, ...UV('house')).toFixed(0)}`;
+  });
+  await check('사진 찍기: 비율과 디지털 줌이 저장한 사진의 구도에 그대로 반영됨', async () => {
+    await page.click('#camAspect'); await page.click('#camAspect');
+    must(await page.locator('#camAspect').innerText() === '1:1', '1:1로 바뀌지 않았어요');
+    await grabUntil(page, g => g.w === g.h, 4000);
+    const sq = await shoot();
+    must(sq.st.w === 960 && sq.st.h === 960, `1:1인데 사진이 ${sq.st.w}x${sq.st.h}`);
+    must(lumaAt(sq.st, sq.st, ...UV('black', ...cropOf(1))) < 60 && chromaAt(sq.st, sq.st, ...UV('house', ...cropOf(1))) > 40, '1:1 사진의 구도가 가운데 기준이 아니에요');
+    await page.focus('#camDial'); await page.keyboard.press('PageUp');
+    await grabUntil(page, g => lumaAt(g, g.film, (PATCH.black[0] - 400) / 480, (PATCH.black[1] - 240) / 480) < 70, 4000, 2);
+    const zm = await shoot();
+    must(zm.st.w === 480 && zm.st.h === 480, `1:1에 2배 줌인데 사진이 ${zm.st.w}x${zm.st.h}`);
+    must(lumaAt(zm.st, zm.st, (PATCH.black[0] - 400) / 480, (PATCH.black[1] - 240) / 480) < 60, '줌 한 사진의 구도가 뷰파인더와 달라요');
+    await page.focus('#camDial'); await page.keyboard.press('Home');
+    await page.click('#camAspect'); await page.click('#camAspect');
+    must(await page.locator('#camAspect').innerText() === '3:4', '3:4로 돌아오지 않았어요');
+    return `1:1 ${sq.st.w}x${sq.st.h}, 2배 줌 ${zm.st.w}x${zm.st.h}`;
+  });
+  await check('사진 찍기: 빠르게 찍기는 영상의 한 장면을 쓰고, 날짜 각인과 테두리도 들어감', async () => {
+    await page.click('#btnPanel'); await settle(page);
+    await page.click('#tab-camera'); await page.locator('input[name="camHq"][value="0"]').check({ force: true });
+    await page.click('#tab-finish'); await page.locator('#dateOn').check(); await page.locator('input[name="frame"][value="instant"]').check({ force: true });
+    await page.keyboard.press('Escape'); await settle(page);
+    const before = await page.evaluate(() => window.__takePhoto);
+    const f = await shoot();
+    must(await page.evaluate(() => window.__takePhoto) === before, '빠르게 찍기인데 takePhoto를 불렀어요');
+    must(f.st.w > 1280 && f.st.h > 960 && f.st.h > f.st.w * 0.8, `테두리를 넣었는데 사진이 ${f.st.w}x${f.st.h}`);
+    must(lumaAt(f.st, f.st, 0.5, 0.97) > 200, '즉석 사진 테두리의 아래 여백이 밝지 않아요');
+    await page.click('#btnPanel'); await settle(page);
+    await page.locator('input[name="frame"][value="none"]').check({ force: true }); await page.locator('#dateOn').uncheck();
+    await page.click('#tab-camera'); await page.locator('input[name="camHq"][value="1"]').check({ force: true });
+    await page.keyboard.press('Escape'); await settle(page);
+    await clean(page, errors);
+    return `${f.st.w}x${f.st.h}`;
+  });
+  await check('셀프타이머: 3초 뒤에 찍히고, 셔터를 다시 누르면 취소됨', async () => {
+    await page.click('#camTimer');
+    must((await page.getAttribute('#camTimer', 'aria-label')).includes('3초'), '타이머가 3초가 아니에요');
+    const n = await page.evaluate(() => window.__saved.length), t0 = Date.now();
+    await page.click('#btnShutter');
+    await page.waitForFunction(() => { const c = document.querySelector('#camCountdown'); return !c.hidden && c.textContent === '3'; }, null, { timeout: 2000 });
+    must((await page.getAttribute('#btnShutter', 'aria-label')).includes('취소'), '세는 동안 셔터 이름이 취소가 아니에요');
+    await shot(page, 'cam-countdown.png');
+    await page.waitForTimeout(1600);
+    must(await page.evaluate(() => window.__saved.length) === n, '3초가 되기 전에 찍혔어요');
+    await waitSavedN(page, n + 1);
+    const took = Date.now() - t0;
+    must(took >= 2800, `타이머가 3초인데 ${took}ms 만에 찍혔어요`);
+    await idle(page);
+    await page.click('#btnShutter');
+    await page.waitForSelector('#camCountdown:not([hidden])', { timeout: 2000 });
+    await page.waitForTimeout(700);
+    await page.click('#btnShutter');
+    must(await page.evaluate(() => document.querySelector('#camCountdown').hidden), '취소했는데 숫자가 보여요');
+    must((await toastText(page)).includes('셀프타이머를 취소했어요'), '취소 알림이 없어요');
+    await page.waitForTimeout(3600);
+    must(await page.evaluate(() => window.__saved.length) === n + 1, '취소했는데 찍혔어요');
+    must((await page.getAttribute('#btnShutter', 'aria-label')).startsWith('셔터'), '취소 뒤 셔터가 돌아오지 않았어요');
+    await page.click('#camTimer'); await page.click('#camTimer');
+    must((await page.getAttribute('#camTimer', 'aria-label')).includes('끔'), '타이머가 꺼지지 않았어요');
+    await clean(page, errors);
+    return `누른 뒤 ${took}ms에 저장`;
+  });
+  await check('현상소 버튼: 방금 찍은 사진이 현상소에 열리고 카메라를 놓아줌', async () => {
+    const painted = await page.evaluate(() => { const c = document.querySelector('#albumThumb'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set(); for (let i = 0; i < d.length; i += 16) seen.add(d[i] >> 4 << 8 | d[i + 1] >> 4 << 4 | d[i + 2] >> 4); return seen.size; });
+    must(painted > 4, '현상소 버튼의 사진이 비어 있어요');
+    await page.click('#btnAlbum');
+    must(await page.evaluate(() => document.querySelector('.app').dataset.mode) === 'photo', '현상소로 넘어가지 않았어요');
+    must(await page.evaluate(() => document.querySelector('#sampleBadge').hidden), '찍은 사진이 아니라 예시 장면이 열렸어요');
+    await waitHashChange(page, 'empty');
+    must(await tracksEnded(page) && await page.evaluate(() => !document.querySelector('body > video') && !document.querySelector('#camHost').firstChild), '현상소로 갔는데 카메라를 놓지 않았어요');
+    must((await page.evaluate(() => window.__awake)).at(-1) === false && (await page.evaluate(() => window.__keys)).at(-1) === false, '화면 켜 두기와 볼륨 키 셔터를 끄지 않았어요');
+    await page.click('#btnToCamera'); await camLive(page);
+    await clean(page, errors);
+  });
+  await check('36번째 컷을 찍으면 새 롤을 넣음', async () => {
+    await page.evaluate(() => localStorage.setItem('film36.frameNo', '36'));
+    await page.reload(); await page.waitForFunction(() => document.querySelectorAll('#strip .film').length > 0);
+    await camLive(page); await grabUntil(page, g => lumaAt(g, g.film, ...UV('white')) > 150);
+    must(await count() === '1', '남은 컷이 1이 아니에요: ' + await count());
+    const seed0 = (await page.evaluate(() => JSON.parse(localStorage.getItem('film36.settings')))).seed;
+    const f = await shoot(/36컷을 다 찍었어요\. 새 롤을 넣었어요\./);
+    must(/_36\.jpg$/.test(f.name), '파일 이름의 컷 번호: ' + f.name);
+    must(await count() === '36' && await page.evaluate(() => JSON.parse(localStorage.getItem('film36.frameNo'))) === 37, '새 롤의 첫 컷으로 넘어가지 않았어요');
+    await settle(page, 500);
+    const seed1 = (await page.evaluate(() => JSON.parse(localStorage.getItem('film36.settings')))).seed;
+    must(typeof seed1 === 'number' && seed1 !== seed0, '새 롤인데 입자와 빛샘의 씨앗 값이 그대로예요');
+    await clean(page, errors);
+  });
+  await ctx.close();
+}
+
+/* ---- 동영상 녹화 ---- */
+if (want('video')) {
+  const { ctx, page, errors } = await open({ mode: 'camera', dsf: 2, extra: { store: { cam: { kind: 'video' } } } });
+  const HOUSE = [PATCH.house[0] / 1280, (PATCH.house[1] - 120) / 720];   // 16:9로 잘린 영상(위아래 120px씩 빠짐)에서 빨간 집의 자리
+  const record = async (ms, during) => {
+    const n = await page.evaluate(() => window.__saved.length);
+    await page.click('#btnShutter'); await waitRec(page, '1');
+    const t0 = Date.now();
+    if (during) await during();
+    await page.waitForTimeout(Math.max(0, ms - (Date.now() - t0)));
+    await page.click('#btnShutter'); await waitRec(page, '0'); await waitSavedN(page, n + 1);
+    const f = await savedBuf(page), file = path.join(WORK, f.name.replace(/\.\w+$/, '') + '-' + (n + 1) + fileExt(f));
+    fs.writeFileSync(file, f.buf);
+    return { ...f, file, info: probe(file) };
+  };
+  let firstFile = '';
+  await check('동영상: 720p로 3초 녹화하면 브리지가 조각을 차례로 받아 올바른 파일이 되고, 녹화 중에 필름을 바꿀 수 있음', async () => {
+    await camLive(page); await grabUntil(page, g => chromaAt(g, g.film, ...HOUSE) > 30);
+    must(await page.evaluate(() => document.querySelector('.app').dataset.kind) === 'video' && await page.locator('#camAspect').innerText() === '9:16' && await page.locator('#camQuality').innerText() === '720p', '동영상, 9:16, 720p로 시작하지 않았어요');
+    const gum0 = await page.evaluate(() => window.__gum);
+    must(gum0.length >= 1 && gum0.every(c => !c.audio) && gum0.at(-1).video.width.ideal === 1280 && gum0.at(-1).video.height.ideal === 720, '카메라를 켤 때의 요청이 달라요: ' + JSON.stringify(gum0));
+    must((await page.evaluate(() => window.__awake)).at(-1) === true, '화면 켜 두기를 청하지 않았어요');
+    await settle(page, 600); await shot(page, 'cam-video.png');
+    let size = null, locked = null;
+    const f = await record(3300, async () => {
+      size = await camGrab(page);
+      locked = await page.evaluate(() => ['camAspect', 'camQuality', 'btnKindPhoto', 'btnAlbum'].every(id => document.getElementById(id).disabled) && !document.querySelector('#camTexture').disabled && !document.querySelector('#camRec').hidden);
+      await page.waitForTimeout(900);
+      await pickFilm(page, 'ilford-hp5-plus-400');
+      await page.waitForTimeout(500);
+      must(await recState(page) === '1', '필름을 바꿨더니 녹화가 멈췄어요');
+      await shot(page, 'cam-recording.png');
+    });
+    firstFile = f.file;
+    must(size.w === 1280 && size.h === 720, `녹화 중 캔버스가 ${size.w}x${size.h}`);
+    must(locked, '녹화 중인데 비율, 해상도, 종류, 현상소 버튼이 잠기지 않았거나 녹화 표시가 없어요');
+    await waitToast(page, /동영상을 저장했어요\./);
+    must(/^36cut_\d{8}_\d{6}\.(mp4|webm)$/.test(f.name) && /^video\/(mp4|webm)$/.test(f.mime) && f.name.endsWith(fileExt(f)), `파일 ${f.name} ${f.mime}`);
+    // 조각을 차례로 받았는지: 녹화기가 내놓은 조각을 그대로 이은 것과 브리지가 받은 것이 한 바이트도 다르지 않아야 함
+    const rec = await page.evaluate(async () => { const r = window.__rec.at(-1), u8 = new Uint8Array(await new Blob(r.chunks).arrayBuffer()), h = new Uint8Array(await crypto.subtle.digest('SHA-256', u8)); return { n: r.chunks.length, size: u8.length, sha: [...h].map(b => b.toString(16).padStart(2, '0')).join(''), opt: r.opt, tracks: r.tracks, sizes: r.chunks.map(c => c.size) }; });
+    const sha = (await import('node:crypto')).createHash('sha256').update(f.buf).digest('hex');
+    must(rec.n >= 3 && rec.size === f.buf.length && rec.sha === sha, `녹화기 조각 ${rec.n}개 ${rec.size}바이트와 브리지가 받은 ${f.buf.length}바이트가 달라요`);
+    must(f.partLens.every(l => l <= 524288) && f.partLens.length >= rec.n, `브리지에 한 번에 보낸 크기(base64): ${f.partLens.join(',')}`);
+    const calls = await page.evaluate(id => window.__calls.filter(c => c[1] === id).map(c => c[0]), f.id);
+    must(calls[0] === 'open' && calls.at(-1) === 'close' && calls.slice(1, -1).every(c => c === 'write'), '브리지를 부른 순서: ' + calls.join(' '));
+    must(rec.opt.videoBitsPerSecond === Math.round(1280 * 720 * 30 * 0.16) && rec.opt.audioBitsPerSecond === 128000, '녹화 설정: ' + JSON.stringify(rec.opt));
+    must(rec.tracks.join() === 'video,audio', '녹화한 트랙: ' + rec.tracks.join());
+    const gum1 = (await page.evaluate(() => window.__gum)).filter(c => c.audio);
+    must(gum1.length === 1 && !gum1[0].video && gum1[0].audio.echoCancellation === false && gum1[0].audio.noiseSuppression === false && gum1[0].audio.autoGainControl === false, '마이크 요청이 달라요: ' + JSON.stringify(gum1));
+    const I = f.info;
+    must(I.v && I.v.width === 1280 && I.v.height === 720, `영상 크기 ${I.v && I.v.width}x${I.v && I.v.height}`);
+    must(I.dur >= 2, `길이 ${I.dur.toFixed(2)}초`);
+    must(I.a, '소리 녹음을 켰는데 소리 줄기가 없어요');
+    const ch = videoChroma(f.file, ...HOUSE);
+    must(ch.length >= 20 && ch[2] > 30 && Math.abs(ch.at(-2)) < 14, `녹화 중에 바꾼 필름이 영상에 반영되지 않았어요(처음 ${ch[2]}, 끝 ${ch.at(-2)})`);
+    must(await page.evaluate(() => window.__streams.filter(s => s.getAudioTracks().length).every(s => s.getTracks().every(t => t.readyState === 'ended'))), '녹화가 끝났는데 마이크를 놓지 않았어요');
+    const or = await page.evaluate(() => window.__orient);
+    must(or.join() === 'true,false', '화면 방향 고정 신호: ' + or.join());
+    const after = await grabUntil(page, g => Math.abs(g.w / g.h - 16 / 9) < 0.01, 4000);
+    must(Math.abs(chromaAt(after, after.film, ...HOUSE)) < 14, '녹화 뒤 뷰파인더가 이어지지 않아요');
+    await clean(page, errors);
+    return `${f.name} ${I.format.split(',')[0]} ${I.v.codec_name} ${I.v.width}x${I.v.height} ${I.dur.toFixed(2)}초 ${I.frames}장, 소리 ${I.a.codec_name}, 조각 ${rec.n}개, ${f.buf.length}바이트`;
+  });
+  await check('동영상: 소리 녹음을 끄면 마이크를 청하지 않고 소리 없는 파일이 됨', async () => {
+    await page.click('#btnPanel'); await settle(page); await page.click('#tab-camera'); await page.locator('#camRecAudio').uncheck();
+    await page.keyboard.press('Escape'); await settle(page);
+    const mics = await page.evaluate(() => window.__gum.filter(c => c.audio).length);
+    const f = await record(2300);
+    must(await page.evaluate(() => window.__gum.filter(c => c.audio).length) === mics, '소리 녹음을 껐는데 마이크를 청했어요');
+    must(f.info.v && !f.info.a, '소리 녹음을 껐는데 소리 줄기가 있어요');
+    must(f.info.dur >= 1.4 && f.info.v.width === 1280 && f.info.v.height === 720, `길이 ${f.info.dur.toFixed(2)}초, ${f.info.v.width}x${f.info.v.height}`);
+    await page.click('#btnPanel'); await settle(page); await page.locator('#camRecAudio').check(); await page.keyboard.press('Escape'); await settle(page);
+    await clean(page, errors);
+    return `${f.info.v.codec_name} ${f.info.dur.toFixed(2)}초, 소리 없음`;
+  });
+  await check('동영상: 1:1로 바꾸면 짧은 변 720의 짝수 크기로 녹화됨', async () => {
+    await page.click('#camAspect');
+    must(await page.locator('#camAspect').innerText() === '1:1', '1:1로 바뀌지 않았어요');
+    await grabUntil(page, g => g.w === g.h, 4000);
+    const f = await record(1800);
+    must(f.info.v.width === 720 && f.info.v.height === 720, `1:1인데 ${f.info.v.width}x${f.info.v.height}`);
+    await page.click('#camAspect'); await page.click('#camAspect'); await page.click('#camAspect');
+    must(await page.locator('#camAspect').innerText() === '9:16', '9:16으로 돌아오지 않았어요');
+    return `${f.info.v.width}x${f.info.v.height}`;
+  });
+  await check('동영상: 화면이 가려지면 녹화를 마무리해 저장하고 카메라를 놓았다가, 돌아오면 다시 켬', async () => {
+    const n = await page.evaluate(() => window.__saved.length);
+    await page.click('#btnShutter'); await waitRec(page, '1'); await page.waitForTimeout(1800);
+    const hide = on => page.evaluate(on => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (on ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, on);
+    await hide(true);
+    await waitRec(page, '0'); await waitSavedN(page, n + 1);
+    const f = await savedBuf(page), file = path.join(WORK, 'hidden' + fileExt(f)); fs.writeFileSync(file, f.buf);
+    const I = probe(file);
+    must(I.v && I.dur >= 0.8 && I.a, `가려질 때 마무리한 파일: 길이 ${I.dur.toFixed(2)}초`);
+    must((await toastText(page)).includes('화면이 가려져서 녹화를 마쳤어요'), '알림: ' + await toastText(page));
+    must(await tracksEnded(page) && await page.evaluate(() => !document.querySelector('body > video') && !document.querySelector('#camHost').firstChild), '화면이 가려졌는데 카메라와 마이크를 놓지 않았어요');
+    must((await page.evaluate(() => window.__awake)).at(-1) === false, '화면 켜 두기를 풀지 않았어요');
+    await hide(false);
+    await camLive(page); await grabUntil(page, g => lumaAt(g, g.film, 0.5, 0.2) > 40, 6000);
+    must((await page.evaluate(() => window.__awake)).at(-1) === true, '돌아왔는데 화면 켜 두기를 다시 청하지 않았어요');
+    await clean(page, errors);
+    return `${I.dur.toFixed(2)}초까지 저장`;
+  });
+  await check('동영상: 저장이 실패하면 녹화를 멈추고 쓰다 만 파일을 버림', async () => {
+    const n = await page.evaluate(() => window.__saved.length);
+    await page.evaluate(() => { window.__failWrite = true; });
+    await page.click('#btnShutter'); await waitRec(page, '1');
+    await waitRec(page, '0', 8000);
+    await waitToast(page, /동영상을 저장하지 못했어요/);
+    await page.evaluate(() => { window.__failWrite = false; });
+    const calls = await page.evaluate(() => { const id = window.__calls.filter(c => c[0] === 'open').at(-1)[1]; return window.__calls.filter(c => c[1] === id).map(c => c[0]); });
+    must(calls.at(-1) === 'cancel' && !calls.includes('close'), '실패한 파일을 버리지 않았어요: ' + calls.join(' '));
+    must(await page.evaluate(() => window.__saved.length) === n, '실패했는데 저장된 것으로 남았어요');
+    await idle(page);
+    must(await page.evaluate(() => window.__streams.filter(s => s.getAudioTracks().length).every(s => s.getTracks().every(t => t.readyState === 'ended'))), '실패 뒤 마이크를 놓지 않았어요');
+    const f = await record(1500);
+    must(f.info.v && f.info.dur > 0.5, '실패한 다음 녹화가 되지 않아요');
+    await clean(page, errors);
+  });
+  await ctx.close();
+  if (firstFile) console.log('      ffprobe: ' + execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=format_name,size:stream=index,codec_type,codec_name,profile,width,height,pix_fmt,r_frame_rate,sample_rate,channels', '-of', 'compact', firstFile], { encoding: 'utf8' }).trim().split('\n').join('\n               '));
+}
+
+/* ---- 브리지가 없는 브라우저: 모아 두었다가 한 번에 저장 ---- */
+if (want('nobridge')) {
+  const { ctx, page, errors } = await open({ mode: 'camera', bridge: false, extra: { store: { cam: { kind: 'video' } } } });
+  await check('브리지가 없으면 녹화한 조각을 모아 Blob 하나로 내려받음', async () => {
+    await camLive(page); await grabUntil(page, g => lumaAt(g, g.film, 0.5, 0.2) > 40);
+    must(await page.evaluate(() => !window.Film36Android && !window.Film36Sink), '브리지가 없어야 하는 시험이에요');
+    await page.click('#btnShutter'); await waitRec(page, '1'); await page.waitForTimeout(2600);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#btnShutter')]);
+    must(/^36cut_\d{8}_\d{6}\.(mp4|webm)$/.test(dl.suggestedFilename()), '내려받는 이름: ' + dl.suggestedFilename());
+    const file = path.join(WORK, 'download' + path.extname(dl.suggestedFilename())); await dl.saveAs(file);
+    const I = probe(file), size = fs.statSync(file).size;
+    const blobs = await page.evaluate(() => window.__blobs.filter(b => b.type.startsWith('video/'))), chunks = await page.evaluate(() => window.__rec.at(-1).chunks.length);
+    must(blobs.length === 1 && blobs[0].size === size, `동영상 Blob ${blobs.length}개, ${blobs[0] && blobs[0].size}바이트(파일 ${size}바이트)`);
+    must(chunks >= 2, `조각이 ${chunks}개뿐이에요`);
+    must(I.v && I.v.width === 1280 && I.v.height === 720 && I.dur >= 1.5 && I.a, `파일: ${I.v && I.v.width}x${I.v && I.v.height}, ${I.dur.toFixed(2)}초`);
+    await waitToast(page, /동영상을 저장했어요\./);
+    await clean(page, errors);
+    return `조각 ${chunks}개를 Blob 하나(${size}바이트)로, ${I.dur.toFixed(2)}초`;
+  });
+  await check('브리지가 없어도 사진을 찍으면 JPEG를 내려받음', async () => {
+    await idle(page);
+    await page.click('#btnKindPhoto');
+    await page.waitForFunction(() => document.querySelector('.app').dataset.kind === 'photo');
+    await camLive(page); await grabUntil(page, g => g.w / g.h < 1.4 && lumaAt(g, g.film, 0.5, 0.2) > 40);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#btnShutter')]);
+    must(/^36cut_\d{8}_01\.jpg$/.test(dl.suggestedFilename()), '내려받는 이름: ' + dl.suggestedFilename());
+    const file = path.join(WORK, 'download.jpg'); await dl.saveAs(file);
+    const b = fs.readFileSync(file), st = await imgStat(page, b, 'image/jpeg');
+    must(st.w === 1280 && st.h === 960, `사진이 ${st.w}x${st.h}`);
+    await clean(page, errors);
+  });
+  await ctx.close();
+}
+
+/* ---- 없는 기능이 있어도 멈추지 않는지 ---- */
+if (want('robust')) {
+  {
+    const { ctx, page, errors } = await open({ mode: 'camera', init: () => { delete window.MediaRecorder; delete window.ImageCapture; delete HTMLCanvasElement.prototype.captureStream; try { Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => undefined }); } catch { /* 못 지우면 그대로 */ } window.Film36Android.keepAwake = undefined; window.Film36Android.lockOrientation = undefined; window.Film36Android.setShutterKeys = undefined; } });
+    await check('녹화기, ImageCapture, captureStream, 화면 켜 두기가 없어도 사진은 찍히고 동영상은 못 쓴다고 알려 줌', async () => {
+      await camLive(page); await grabUntil(page, g => lumaAt(g, g.film, 0.5, 0.2) > 40);
+      await page.click('#btnKindVideo');
+      await waitToast(page, /이 기기에서는 동영상 녹화를 쓸 수 없어요\./);
+      must(await page.evaluate(() => document.querySelector('.app').dataset.kind) === 'photo', '녹화를 못 하는데 동영상으로 넘어갔어요');
+      const n = await page.evaluate(() => window.__saved.length);
+      await page.click('#btnShutter'); await waitSavedN(page, n + 1);
+      const f = await savedBuf(page), st = await imgStat(page, f.buf, f.mime);
+      must(st.w === 1280 && st.h === 960, `사진이 ${st.w}x${st.h}`);
+      await clean(page, errors);
+    });
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await open({ mode: 'camera', bridge: false, init: () => { try { Object.defineProperty(Navigator.prototype, 'mediaDevices', { configurable: true, get: () => undefined }); } catch { /* 못 지우면 그대로 */ } } });
+    await check('카메라 기능이 아예 없는 브라우저: 현상소로 시작하고, 찍기 화면은 쓸 수 없다고 알려 줌', async () => {
+      must(await page.evaluate(() => document.querySelector('.app').dataset.mode) === 'photo', '카메라가 없는데 현상소로 시작하지 않았어요');
+      await waitHashChange(page, 'empty');
+      await page.click('#btnToCamera'); await settle(page, 500);
+      must((await page.locator('#camMsgText').innerText()).includes('카메라를 쓸 수 없어요'), '안내: ' + await page.locator('#camMsgText').innerText());
+      must(!(await page.locator('#camStartBtn').isVisible()) && await page.locator('#camOpenInstead').isVisible(), '켤 수 없는데 켜기 버튼이 보이거나 사진 열기가 없어요');
+      await clean(page, errors);
+    });
+    await ctx.close();
+  }
+}
+
+/* ---- 카메라 권한을 거절한 경우(권한을 자동으로 허락하지 않는 브라우저) ---- */
+if (want('denied')) {
+  const b2 = await chromium.launch({ args: ['--use-fake-device-for-media-stream', ...GL_ARGS] });
+  {
+    const { ctx, page, errors } = await open({ from: b2, permissions: [], bridge: false, dsf: 2 });
+    await check('카메라 권한을 거절하면 까닭과 할 일을 알려 주고, 앱은 그대로 쓸 수 있음', async () => {
+      await settle(page, 500);
+      must(await page.locator('#camStartBtn').isVisible(), '켜기 카드가 안 보여요');
+      await page.click('#camStartBtn');
+      await page.waitForFunction(() => document.querySelector('#camMsgText').textContent.includes('카메라 권한이 꺼져 있어요'), null, { timeout: 10000 });
+      const text = await page.locator('#camMsgText').innerText();
+      must(text.includes('브라우저의 사이트 설정에서 카메라를 허용'), '안내: ' + text);
+      must(await page.locator('#camStartBtn').innerText() === '다시 켜기' && await page.locator('#camOpenInstead').isVisible(), '다시 켜기와 사진 열기 버튼이 없어요');
+      await shot(page, 'cam-denied.png');
+      await pickFilm(page, 'kodak-ektar-100');
+      must((await page.locator('#filmNowName').innerText()) === 'Kodak Ektar 100', '필름을 고를 수 없어요');
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 4000 }), page.click('#camOpenInstead')]);
+      await chooser.setFiles({ name: 'test.jpg', mimeType: 'image/jpeg', buffer: await makeJpeg(page, 640, 480) });
+      await page.waitForFunction(() => document.querySelector('#sampleBadge').hidden && document.querySelector('.app').dataset.mode === 'photo');
+      await waitHashChange(page, 'empty');
+      await page.click('#btnToCamera');
+      await page.waitForFunction(() => document.querySelector('#camMsgText').textContent.includes('카메라 권한이 꺼져 있어요'), null, { timeout: 10000 });
+      await clean(page, errors);
+    });
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await open({ from: b2, permissions: [], bridge: true });
+    await check('앱 안에서 카메라 권한이 꺼져 있으면 휴대폰 설정에서 켜라고 알려 줌', async () => {
+      await page.waitForFunction(() => document.querySelector('#camMsgText').textContent.includes('카메라 권한이 꺼져 있어요'), null, { timeout: 10000 });
+      must((await page.locator('#camMsgText').innerText()).includes('휴대폰 설정의 앱 권한에서 카메라를 허용해 주세요.'), '안내: ' + await page.locator('#camMsgText').innerText());
+      must((await page.evaluate(() => window.__keys)).every(k => k === false), '카메라가 꺼져 있는데 볼륨 키 셔터를 켰어요');
+      await clean(page, errors);
+    });
+    await ctx.close();
+  }
+  await b2.close();
+}
+
+/* ---- 기기 조작: 헤드리스의 가짜 카메라에는 줌, 손전등 같은 능력이 없어서 능력과 설정 창구만 흉내 낸다 ---- */
+function fakeCaps() {
+  const P = MediaStreamTrack.prototype, caps0 = P.getCapabilities, set0 = P.getSettings, app0 = P.applyConstraints;
+  const st = { zoom: 1, torch: false, exposureCompensation: 0, exposureMode: 'continuous', focusMode: 'continuous', whiteBalanceMode: 'continuous', colorTemperature: 5000 };
+  window.__hw = { calls: [], st };
+  P.getCapabilities = function () { const c = caps0.call(this); return this.kind !== 'video' ? c : { ...c, zoom: { min: 1, max: 10, step: 0.1 }, torch: true, exposureCompensation: { min: -3, max: 3, step: 0.5 }, exposureMode: ['continuous', 'manual'], focusMode: ['continuous', 'manual', 'single-shot'], whiteBalanceMode: ['continuous', 'manual'], colorTemperature: { min: 2800, max: 7500, step: 100 } }; };
+  P.getSettings = function () { const s = set0.call(this); return this.kind !== 'video' ? s : { ...s, ...st }; };
+  P.applyConstraints = function (c) {
+    if (this.kind !== 'video' || !c || !c.advanced) return app0.call(this, c);
+    return new Promise(r => setTimeout(() => { for (const a of c.advanced) { window.__hw.calls.push(a); Object.assign(st, a); } r(); }, 70));   // 진짜 기기처럼 조금 걸리게
+  };
+}
+if (want('hw')) {
+  const { ctx, page, errors } = await open({ mode: 'camera', init: fakeCaps });
+  const calls = () => page.evaluate(() => window.__hw.calls);
+  const waitCall = (fn, ms = 4000) => page.waitForFunction(src => window.__hw.calls.some(new Function('c', 'return ' + src)), fn, { timeout: ms });
+  await check('기기 조작(능력을 흉내 낸 카메라): 기기 줌, 손전등, 노출 보정, 고정, 눌러서 초점', async () => {
+    await camLive(page); await grabUntil(page, g => lumaAt(g, g.film, ...UV('white')) > 150);
+    must(await page.locator('#camTorch').isVisible() && await page.locator('#camLock').isVisible(), '손전등과 고정 버튼이 안 보여요');
+    must(+(await page.getAttribute('#camDial', 'aria-valuemax')) === 8, '기기 줌 범위를 8배로 묶지 않았어요');
+    const box = await page.locator('#camDial').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + 40); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 - 84, box.y + 40, { steps: 16 }); await page.mouse.up();
+    const z = +(await page.getAttribute('#camDial', 'aria-valuenow'));
+    must(z > 1.8 && z < 2.2, `84px 끌어서 2배가 되어야 하는데 ${z}`);
+    await page.waitForFunction(z => { const c = window.__hw.calls.filter(c => 'zoom' in c); return c.length && Math.abs(c.at(-1).zoom - z) < 0.06; }, z, { timeout: 4000 });
+    const zc = (await calls()).filter(c => 'zoom' in c);
+    must(zc.length < 12, `줌 값을 ${zc.length}번이나 보냈어요(마지막 값만 보내야 함)`);
+    const g = await camGrab(page);
+    must(lumaAt(g, g.film, ...UV('black')) < 70, '기기 줌이 있는데 화면까지 잘라 확대했어요');
+    await page.click('#camTorch'); await waitCall('c.torch === true');
+    must(await page.getAttribute('#camTorch', 'aria-pressed') === 'true', '손전등 버튼이 켜진 표시가 아니에요');
+    await page.click('#camTorch'); await waitCall('c.torch === false');
+    await page.click('#camEvBtn'); await page.focus('#camDial'); await page.keyboard.press('ArrowRight');
+    must((await page.locator('#camDialVal').innerText()).startsWith('+0.5'), '기기의 노출 보정 간격(0.5)을 따르지 않았어요: ' + await page.locator('#camDialVal').innerText());
+    await waitCall('c.exposureCompensation === 0.5');
+    await page.keyboard.press('ArrowLeft'); await waitCall('c.exposureCompensation === 0'); await page.click('#camEvBtn');
+    await page.click('#camLock');
+    await waitCall("c.exposureMode === 'manual'"); await waitCall("c.focusMode === 'manual'"); await waitCall("c.whiteBalanceMode === 'manual'");
+    must(await page.getAttribute('#camLock', 'aria-pressed') === 'true' && (await toastText(page)).includes('고정을 켰어요'), '고정 표시나 알림이 없어요');
+    const n0 = (await calls()).length;
+    await page.click('#camLock');
+    await page.waitForFunction(n => ['exposureMode', 'focusMode', 'whiteBalanceMode'].every(k => window.__hw.calls.slice(n).some(c => c[k] === 'continuous')), n0, { timeout: 4000 });
+    const r = await page.evaluate(() => { const c = document.querySelector('#camHost canvas'), b = c.getBoundingClientRect(), s = Math.min(b.width / c.width, b.height / c.height), w = c.width * s, h = c.height * s; return { x: b.left + (b.width - w) / 2, y: b.top + (b.height - h) / 2, w, h }; });
+    await page.mouse.click(r.x + r.w * 0.25, r.y + r.h * 0.3);
+    await page.waitForSelector('#camFocus:not([hidden])', { timeout: 2000 });
+    await waitCall('!!c.pointsOfInterest');
+    const poi = (await calls()).filter(c => c.pointsOfInterest).at(-1);
+    must(Math.abs(poi.pointsOfInterest[0].x - 0.25) < 0.03 && Math.abs(poi.pointsOfInterest[0].y - 0.3) < 0.03 && poi.focusMode === 'single-shot', '초점 자리: ' + JSON.stringify(poi));
+    await clean(page, errors);
+    return `줌 값은 ${zc.length}번 보냄`;
+  });
+  await check('실험 기능(능력을 흉내 낸 카메라): 레시피 화이트 밸런스를 카메라에 맞추고 남은 차이만 계산함, 다른 필름으로 가면 자동으로 돌려놓음', async () => {
+    await page.click('#btnPanel'); await settle(page); await page.click('#tab-recipe');
+    await page.fill('#rcText', 'Standard\nWhite Balance: Tungsten'); await page.click('#btnRcParse');
+    await page.fill('#rcName', '텅스텐 시험'); await page.click('#btnRcSave');
+    await page.keyboard.press('Escape'); await settle(page);
+    // 끈 상태: 주광에서 찍은 것으로 보고 텅스텐 화이트 밸런스를 계산해 입히므로 회색이 푸르게 됨
+    const off = await grabUntil(page, g => chromaAt(g, g.film, ...UV('grey')) < -25, 6000);
+    must(chromaAt(off, off.film, ...UV('grey')) < -25, `텅스텐 레시피인데 회색 조각이 푸르지 않아요(${chromaAt(off, off.film, ...UV('grey')).toFixed(0)})`);
+    must(!(await calls()).some(c => 'colorTemperature' in c), '실험 기능을 켜지 않았는데 카메라 화이트 밸런스를 건드렸어요');
+    await page.click('#btnPanel'); await settle(page); await page.click('#tab-camera'); await page.locator('#camHwWb').check();
+    await page.keyboard.press('Escape'); await settle(page);
+    await waitCall("c.whiteBalanceMode === 'manual' && c.colorTemperature === 2900");   // 2850K를 기기의 100K 간격에 맞춘 값
+    // 켠 상태: 카메라가 2900K로 맞췄다고 알려 왔으므로 레시피의 2850K와의 차이만 입힘. 흉내 낸 카메라의 영상은 그대로라 회색이 거의 그대로 남음
+    const on = await grabUntil(page, g => Math.abs(chromaAt(g, g.film, ...UV('grey'))) < 12, 6000);
+    must(Math.abs(chromaAt(on, on.film, ...UV('grey'))) < 12, `카메라에 맞춘 뒤에도 화이트 밸런스를 통째로 입혔어요(${chromaAt(on, on.film, ...UV('grey')).toFixed(0)})`);
+    const n0 = (await calls()).length;
+    await pickFilm(page, 'kodak-ektar-100');
+    await page.waitForFunction(n => window.__hw.calls.slice(n).some(c => c.whiteBalanceMode === 'continuous'), n0, { timeout: 5000 });
+    await clean(page, errors);
+    return `회색 조각의 빨강-파랑: 끔 ${chromaAt(off, off.film, ...UV('grey')).toFixed(0)}, 켬 ${chromaAt(on, on.film, ...UV('grey')).toFixed(0)}`;
+  });
+  await ctx.close();
+}
+
+/* ---- v1.1과 픽셀이 같은지 ---- */
+if (want('v11')) {
+  await check('현상소 그림이 v1.1 빌드와 픽셀 하나까지 같음(예시 장면, 같은 필름, 같은 크기)', async () => {
+    must(V11_HTML, 'v1.1 빌드를 찾지 못했어요. FILM36_V11에 v1.1의 index.html 경로를 주세요');
+    const render = async (url, lookId, save) => {
+      const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 }, deviceScaleFactor: 1 });
+      await ctx.addInitScript(fakeBridge, ['photo', '', true, { settings: { lookId } }]);
+      const page = await ctx.newPage(); const errors = [];
+      page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+      await page.goto(url);
+      await page.addStyleTag({ content: '#viewport{width:624px!important;height:424px!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;flex:none!important}' });
+      await page.waitForFunction(() => { const v = document.querySelector('#viewport').getBoundingClientRect(), c = document.querySelector('#view'); return Math.round(v.width) === 624 && Math.round(v.height) === 424 && c.width === 600 && c.height === 400; }, null, { timeout: 15000 });
+      let last = '', same = 0, t0 = Date.now();
+      while (same < 6 && Date.now() - t0 < 20000) { const h = await viewHash(page); same = h === last && h !== 'empty' ? same + 1 : 0; last = h; await page.waitForTimeout(250); }   // 필름 색을 다 불러와 그림이 멈출 때까지
+      must(same >= 6, '미리보기가 멈추지 않아요: ' + url);
+      const px = Buffer.from(await page.evaluate(() => { const c = document.querySelector('#view'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = ''; for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000)); return btoa(s); }), 'base64');
+      let jpg = null;
+      if (save) { await page.click('#btnSave'); await waitSavedN(page, 1); jpg = (await savedBuf(page)).buf; }
+      must(!errors.length, errors.join(' | '));
+      await ctx.close();
+      return { px, jpg };
+    };
+    const base = URL0.replace('/index.html', ''), out = [];
+    let plain = null;
+    for (const [lookId, save] of [['o-plain', false], ['kodak-ektar-100', true], ['o-cinema', false], ['ilford-hp5-plus-400', false]]) {
+      const a = await render(base + '/v11/index.html', lookId, save), b = await render(URL0, lookId, save);
+      must(a.px.length === 600 * 400 * 4 && b.px.length === a.px.length, '미리보기 크기가 달라요');
+      let bad = 0; for (let i = 0; i < a.px.length; i += 4) if (a.px[i] !== b.px[i] || a.px[i + 1] !== b.px[i + 1] || a.px[i + 2] !== b.px[i + 2] || a.px[i + 3] !== b.px[i + 3]) bad++;
+      must(bad === 0, `${lookId}: 미리보기 픽셀 ${bad}개가 v1.1과 달라요`);
+      if (save) must(a.jpg.equals(b.jpg), `${lookId}: 저장한 JPEG가 v1.1과 달라요(${a.jpg.length}바이트와 ${b.jpg.length}바이트)`);
+      if (lookId === 'o-plain') plain = a.px; else must(!plain.equals(a.px), `${lookId}: 필름이 입혀지지 않은 그림을 견줬어요`);
+      out.push(lookId + (save ? '(저장한 JPEG 포함)' : ''));
+    }
+    return '같은 필름 ' + out.join(', ');
+  });
+}
+
 /* ---- 카메라를 쓸 수 없는 환경: 권한을 묻기 전에는 켜기 카드만 ---- */
-{
+if (want('shell-nocam')) {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage(); const errors = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -493,7 +1217,7 @@ await check('빌드 결과가 src와 같음', async () => { execFileSync('node',
 }
 
 /* ---- 화면 폭마다 옆으로 넘치는 것이 없는지, 화면 사진 ---- */
-for (const [width, height, label] of [[360, 740, '360'], [412, 915, '412'], [1280, 800, '1280']]) {
+if (want('shell-sizes')) for (const [width, height, label] of [[360, 740, '360'], [412, 915, '412'], [1280, 800, '1280']]) {
   for (const mode of ['camera', 'photo']) {
     const { ctx, page, errors } = await open({ width, height, mode, dsf: width < 900 ? 2 : 1 });
     await check(`${label}px ${mode === 'camera' ? '찍기' : '현상소'} 화면: 옆으로 넘치지 않음`, async () => {
@@ -520,7 +1244,7 @@ for (const [width, height, label] of [[360, 740, '360'], [412, 915, '412'], [128
 }
 
 /* ---- 암실 테마와 가로 휴대폰 화면 사진 ---- */
-{
+if (want('shell-theme')) {
   const { ctx, page, errors } = await open({ mode: 'camera', theme: 'darkroom', dsf: 2 });
   await check('암실 테마 찍기 화면', async () => {
     await page.waitForFunction(() => document.querySelector('#camMsg').hidden, null, { timeout: 10000 }); await settle(page, 1200);
@@ -533,7 +1257,7 @@ for (const [width, height, label] of [[360, 740, '360'], [412, 915, '412'], [128
   });
   await ctx.close();
 }
-{
+if (want('shell-theme')) {
   const { ctx, page, errors } = await open({ width: 800, height: 380, mode: 'camera', dsf: 2 });
   await check('가로 휴대폰(800×380): 넘치지 않고 시트가 오른쪽에서 열림', async () => {
     await page.waitForFunction(() => document.querySelector('#camMsg').hidden, null, { timeout: 10000 }); await settle(page, 900);

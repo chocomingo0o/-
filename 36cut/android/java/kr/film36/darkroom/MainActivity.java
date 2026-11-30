@@ -7,7 +7,6 @@ package kr.film36.darkroom;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -69,6 +68,7 @@ public class MainActivity extends Activity {
     PermissionRequest pendingPerm;  // 시스템 권한 창의 답을 기다리는 getUserMedia 요청
     boolean inPermCall;             // requestPermissions를 부르는 중인지(프레임워크가 그 안에서 곧바로 빈 결과를 돌려줄 때를 가려냄)
     boolean shutterKeys;            // 음량 키를 셔터로 쓸지
+    boolean orientationLocked;      // 페이지가 방향을 고정해 두었는지
     boolean resumed, webPaused;
     boolean backAsking;             // 뒤로 키를 페이지에 물어보는 중
     int backSeq;                    // 늦게 도착한 답과 시간 초과를 구분하는 번호
@@ -184,7 +184,10 @@ public class MainActivity extends Activity {
         ui.removeCallbacksAndMessages(null);             // v1.2
         backAsking = false;
         denyPendingPermission();
-        if (bridge != null) { bridge.finishAll(); bridge = null; }
+        try {
+            if (bridge != null) bridge.finishAll();
+        } catch (Throwable ignored) { }
+        bridge = null;
         if (web != null) {
             web.destroy();
             web = null;
@@ -220,6 +223,9 @@ public class MainActivity extends Activity {
             String path = u.getPath();
             if (path == null || path.equals("/") || path.isEmpty()) path = "/index.html";
             if (path.contains("..")) return notFound();
+            // v1.2: 페이지 문서를 새로 읽는 것이면(처음, 페이지가 스스로 새로 고침) 앞 문서가 켜 둔 것을 되돌린다.
+            // 이 메서드는 WebView의 백그라운드 스레드에서 불린다. 여기서 줄을 세우면 새 문서의 스크립트가 보내는 요청보다 반드시 앞선다.
+            if (path.equals("/index.html") && req.isForMainFrame()) ui.post(pageFlagsReset);
             try {
                 InputStream in = getAssets().open("www" + path);
                 String mime = mimeOf(path);
@@ -246,7 +252,7 @@ public class MainActivity extends Activity {
             if ("http".equals(scheme) || "https".equals(scheme) || "mailto".equals(scheme)) {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, u));
-                } catch (ActivityNotFoundException e) { }
+                } catch (RuntimeException e) { }         // 받아 줄 앱이 없거나(ActivityNotFoundException) 그 앱이 거절함
             }
             return true;
         }
@@ -271,19 +277,39 @@ public class MainActivity extends Activity {
 
     /** v1.2: 죽은 페이지가 켜 둔 것을 모두 되돌린다. 새 페이지는 처음부터 다시 요청한다. */
     void resetPageState() {
+        backAsking = false;
+        backSeq++;
+        denyPendingPermission();
         try {
-            backAsking = false;
-            backSeq++;
-            shutterKeys = false;
-            denyPendingPermission();
-            if (bridge != null) { bridge.finishAll(); bridge = null; }
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            if (bridge != null) bridge.finishAll();
+        } catch (Throwable ignored) { }
+        bridge = null;
+        resetPageFlags();
+    }
+
+    /** v1.2: 페이지가 켜 두는 것 셋(화면 켜 두기, 방향 고정, 음량 키 셔터)을 끈다. 파일 저장과 권한 요청은 건드리지 않는다. */
+    void resetPageFlags() {
+        shutterKeys = false;
+        try {
+            if (isDestroyed()) return;
+            // 켜져 있을 때만 끈다: 앱이 처음 뜰 때는 아무것도 건드리지 않는다
+            Window w = getWindow();
+            if ((w.getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0) w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (orientationLocked) {
+                orientationLocked = false;
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            }
         } catch (Throwable ignored) { }
     }
 
+    final Runnable pageFlagsReset = new Runnable() {
+        @Override
+        public void run() { resetPageFlags(); }
+    };
+
     void showAssetText(String path) {
         if (path.contains("..") || !path.toLowerCase().endsWith(".txt")) return;
+        if (isFinishing() || isDestroyed()) return;      // v1.2: 닫히는 화면에 창을 띄우면 예외가 난다
         try {
             InputStream in = getAssets().open("www" + path);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -293,7 +319,8 @@ public class MainActivity extends Activity {
             in.close();
             new AlertDialog.Builder(this).setTitle(path.substring(path.lastIndexOf('/') + 1))
                     .setMessage(new String(out.toByteArray(), "UTF-8")).setPositiveButton("닫기", null).show();
-        } catch (IOException e) { }
+        } catch (IOException e) {
+        } catch (RuntimeException e) { }                 // v1.2: 창을 띄울 수 없는 순간(WindowManager.BadTokenException)
     }
 
     static WebResourceResponse notFound() {
@@ -310,6 +337,22 @@ public class MainActivity extends Activity {
         if (p.endsWith(".js")) return "text/javascript";
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".json")) return "application/json";
+        // v1.2: 웹 앱에 이런 파일이 더해져도 앱 안에서만 안 보이는 일이 없게 흔한 종류를 미리 적어 둔다
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+        if (p.endsWith(".webp")) return "image/webp";
+        if (p.endsWith(".gif")) return "image/gif";
+        if (p.endsWith(".ico")) return "image/x-icon";
+        if (p.endsWith(".mjs")) return "text/javascript";
+        if (p.endsWith(".webmanifest")) return "application/manifest+json";
+        if (p.endsWith(".wasm")) return "application/wasm";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".woff")) return "font/woff";
+        if (p.endsWith(".ttf")) return "font/ttf";
+        if (p.endsWith(".otf")) return "font/otf";
+        if (p.endsWith(".mp3")) return "audio/mpeg";
+        if (p.endsWith(".wav")) return "audio/wav";
+        if (p.endsWith(".ogg")) return "audio/ogg";
         return "application/octet-stream";
     }
 
@@ -331,6 +374,7 @@ public class MainActivity extends Activity {
         if (req == null) return;
         try {
             if (!ownOrigin(req.getOrigin())) { req.deny(); return; }
+            if (isFinishing() || isDestroyed()) { req.deny(); return; }   // 닫히는 화면에서는 권한 창을 띄우지 않는다
             ArrayList<String> missing = new ArrayList<String>();
             String[] resources = req.getResources();
             if (resources != null) {
@@ -354,7 +398,11 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** 요청한 자원 가운데 지금 권한이 있는 것만 허용한다. 하나도 없으면 거절. */
+    /**
+     * 요청한 자원 가운데 지금 권한이 있는 것만 허용한다. 하나도 없으면 거절.
+     * 알아 둘 것: WebView는 요청한 자원을 전부 허용받아야 getUserMedia를 성공시킨다. 카메라와 마이크를 한 번에 요청했는데
+     * 하나만 허용되면 요청 전체가 거절된다. 그래서 페이지는 카메라와 마이크를 따로 요청한다(SPEC 6.2).
+     */
     void answerPermission(PermissionRequest req) {
         try {
             ArrayList<String> ok = new ArrayList<String>();
@@ -427,12 +475,13 @@ public class MainActivity extends Activity {
             i.setType(imagesOnly ? "image/*" : "*/*");
             try {
                 startActivityForResult(i, REQ_FILE);
-                return true;
-            } catch (ActivityNotFoundException e) {
+            } catch (RuntimeException e) {               // 받아 줄 앱이 없거나(ActivityNotFoundException) 띄울 수 없음
                 pendingFiles = null;
                 callback.onReceiveValue(null);
-                return false;
             }
+            // v1.2: 언제나 true(우리가 답했거나 답할 것이다). v1.1은 위의 실패 때 답을 준 뒤 false를 돌려줬는데,
+            // 그러면 WebView가 같은 통로에 한 번 더 답하려다 IllegalStateException으로 앱이 죽는다.
+            return true;
         }
     }
 
@@ -476,7 +525,8 @@ public class MainActivity extends Activity {
         // 크기가 바뀌는 순간(키보드, 회전) WebView 뒤가 비칠 때도 같은 색이 보이게 한다
         w.setBackgroundDrawable(new ColorDrawable(color));
         if (web != null) web.setBackgroundColor(color);
-        // 밝은 막대 = 어두운 아이콘. API 29는 이 플래그뿐이고, 30 이상에서도 AndroidX가 하듯 함께 맞춰 둔다.
+        // 밝은 막대 = 어두운 아이콘. API 29는 이 플래그뿐이다. 30 이상에서도 AndroidX가 하듯 꼭 함께 맞춰 둔다:
+        // 안드로이드 11은 창 속성이 바뀔 때(화면 켜 두기 등) WindowInsetsController로 정한 값을 잊고 이 플래그로 돌아간다.
         View decor = w.getDecorView();
         int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         int vis = decor.getSystemUiVisibility();
@@ -509,6 +559,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public synchronized String open(String filename, String mime) {
             if (dead) return "";
+            Uri made = null;        // v1.2: 만들어 놓고 열지 못한 줄은 지운다(안 지우면 보이지 않는 임시 항목이 남는다)
             try {
                 String name = filename == null ? "36cut" : filename.replaceAll("[\\\\/:*?\"<>|]", "_");
                 if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
@@ -531,14 +582,17 @@ public class MainActivity extends Activity {
                 ContentResolver cr = getContentResolver();
                 Uri uri = cr.insert(collection, v);
                 if (uri == null) return "";
+                made = uri;
                 OutputStream os = cr.openOutputStream(uri);
-                if (os == null) { cr.delete(uri, null, null); return ""; }
+                if (os == null) { made = null; cr.delete(uri, null, null); return ""; }
+                made = null;
                 String id = "f" + (++seq);
                 uris.put(id, uri);
                 outs.put(id, os);
                 if (video) videos.put(id, Boolean.FALSE);
                 return id;
             } catch (Exception e) {
+                if (made != null) try { getContentResolver().delete(made, null, null); } catch (Exception ignored) { }
                 return "";
             }
         }
@@ -604,6 +658,7 @@ public class MainActivity extends Activity {
             post(new Runnable() {
                 @Override
                 public void run() {
+                    orientationLocked = on;
                     setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_LOCKED : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 }
             });
@@ -645,7 +700,7 @@ public class MainActivity extends Activity {
             OutputStream os = outs.remove(id);
             Uri uri = uris.remove(id);
             videos.remove(id);
-            if (os != null) try { os.close(); } catch (IOException ignored) { }
+            if (os != null) try { os.close(); } catch (Exception ignored) { }
             if (uri != null) try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) { }
         }
 
@@ -657,8 +712,10 @@ public class MainActivity extends Activity {
         synchronized void finishAll() {
             dead = true;
             for (String id : new ArrayList<String>(uris.keySet())) {
-                if (Boolean.TRUE.equals(videos.get(id))) close(id);
-                else abort(id);
+                try {
+                    if (Boolean.TRUE.equals(videos.get(id))) close(id);
+                    else abort(id);
+                } catch (Throwable ignored) { }          // 하나가 실패해도 나머지는 정리한다
             }
         }
     }
