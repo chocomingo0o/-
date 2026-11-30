@@ -354,6 +354,23 @@ public class MainActivitySmokeTest {
         assertNull(got3.get(0));
     }
 
+    @Test
+    public void nothingOnTheDeviceCanOpenLinksOrPickFiles() {
+        app().checkActivities(true);                                  // 받아 줄 앱이 하나도 없는 기기
+        assertTrue("예외 없이 삼킨다", client().shouldOverrideUrlLoading(a.web, new Fakes.Request("https://example.com/page")));
+        final List<Uri[]> got = new ArrayList<Uri[]>();
+        assertFalse(chrome().onShowFileChooser(a.web, new ValueCallback<Uri[]>() {
+            @Override public void onReceiveValue(Uri[] v) { got.add(v); }
+        }, new Fakes.Chooser("image/*")));
+        assertEquals(1, got.size());
+        assertNull(got.get(0));
+        assertNull(a.pendingFiles);
+        // 우리 번호가 아닌 결과, 기다리는 요청이 없을 때 온 결과: 아무 일도 없어야 한다
+        a.onActivityResult(999, Activity.RESULT_OK, null);
+        a.onActivityResult(MainActivity.REQ_FILE, Activity.RESULT_OK, null);
+        assertFalse(a.isFinishing());
+    }
+
     // ------------------------------------------------------------------ 카메라, 마이크 권한
 
     @Test
@@ -520,6 +537,53 @@ public class MainActivitySmokeTest {
         a.onRequestPermissionsResult(999, new String[] {Manifest.permission.CAMERA}, new int[] {PackageManager.PERMISSION_GRANTED});
         assertTrue(req.untouched());
         assertSame(req, a.pendingPerm);
+    }
+
+    /** n번째 getResources 호출에서 예외를 던지는 요청. 래퍼는 무슨 일이 있어도 거절로 끝내야 한다. */
+    static final class BrokenPerm extends PermissionRequest {
+        final int failAt;
+        int calls, denies, grants;
+        BrokenPerm(int failAt) { this.failAt = failAt; }
+        @Override public Uri getOrigin() { return Uri.parse(ORIGIN); }
+        @Override public String[] getResources() {
+            if (++calls >= failAt) throw new IllegalStateException("이미 끝난 요청이라고 치자");
+            return new String[] {VIDEO};
+        }
+        @Override public void grant(String[] r) { grants++; }
+        @Override public void deny() { denies++; }
+    }
+
+    @Test
+    public void permissionOddRequestsAreDeniedWithoutCrashing() {
+        app().grantPermissions(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO);
+        chrome().onPermissionRequest(null);
+        Fakes.Perm none = new Fakes.Perm(ORIGIN);                     // 자원이 하나도 없는 요청
+        chrome().onPermissionRequest(none);
+        assertEquals(1, none.denies);
+        Fakes.Perm nul = new Fakes.Perm(ORIGIN, (String[]) null);
+        chrome().onPermissionRequest(nul);
+        assertEquals(1, nul.denies);
+        assertTrue(none.grants.isEmpty() && nul.grants.isEmpty());
+
+        BrokenPerm first = new BrokenPerm(1);                         // 권한을 살피다가 예외
+        chrome().onPermissionRequest(first);
+        BrokenPerm second = new BrokenPerm(2);                        // 답하려다가 예외
+        chrome().onPermissionRequest(second);
+        assertEquals(1, first.denies);
+        assertEquals(1, second.denies);
+        assertEquals(0, first.grants + second.grants);
+        assertNull(a.pendingPerm);
+        assertNull(shadowOf(a).getLastRequestedPermission());
+
+        // 기다리는 요청이 없는데 온 결과, 빈 배열로 온 결과
+        a.onRequestPermissionsResult(MainActivity.REQ_PERM, new String[0], new int[0]);
+        app().denyPermissions(Manifest.permission.CAMERA);
+        Fakes.Perm req = new Fakes.Perm(ORIGIN, VIDEO);
+        chrome().onPermissionRequest(req);
+        a.onRequestPermissionsResult(MainActivity.REQ_PERM, new String[0], new int[0]);
+        assertEquals(1, req.denies);
+        assertTrue(req.grants.isEmpty());
+        assertNull(a.pendingPerm);
     }
 
     // ------------------------------------------------------------------ 브리지: 파일 저장
@@ -882,6 +946,27 @@ public class MainActivitySmokeTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(MainActivity.BACK_TIMEOUT_MS + 100));
         assertEquals(0, sweb().getGoBackInvocations());
         assertFalse(a.isFinishing());
+    }
+
+    @Test
+    public void backWhenTheWebViewThrows() {
+        a.web = new WebView(a) {
+            @Override public void evaluateJavascript(String js, ValueCallback<String> cb) { throw new IllegalStateException("죽은 WebView라고 치자"); }
+            @Override public boolean canGoBack() { throw new IllegalStateException("죽은 WebView라고 치자"); }
+        };
+        a.onBackPressed();
+        assertFalse(a.backAsking);
+        assertTrue("물어볼 수도 돌아갈 수도 없으면 앱을 떠난다", a.isFinishing());
+    }
+
+    @Test
+    public void backAndKeysWithoutAWebView() {
+        a.shutterKeys = true;
+        a.web = null;
+        assertTrue(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP, 0));
+        a.applyBars(0xFF101010, false);
+        a.onBackPressed();
+        assertTrue(a.isFinishing());
     }
 
     // ------------------------------------------------------------------ 생명 주기

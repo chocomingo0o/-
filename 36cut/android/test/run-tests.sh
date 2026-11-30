@@ -1,35 +1,51 @@
 #!/usr/bin/env bash
-# run-tests.sh : 래퍼(MainActivity.java)를 JVM에서 실제로 실행해 보는 스모크 테스트. 기기도 에뮬레이터도 없이 돈다.
+# run-tests.sh : 래퍼(java/kr/film36/darkroom/MainActivity.java)를 JVM에서 실제로 실행해 보는 스모크 테스트. 기기도 에뮬레이터도 없이 돈다.
 #
-#   ./run-tests.sh [--apk 파일] [--sdk "29 30 34"] [-v]
+#   ./run-tests.sh [--apk 파일] [--classes 폴더] [--sdk "29 30 34"] [-v]
 #
 #   Robolectric 4.14.1이 진짜 안드로이드 프레임워크 코드(API 29, 30, 34)를 JVM에 올리고 그 위에서 래퍼를 돌린다.
-#   WebView 엔진(크로미움), 카메라, MediaStore 제공자, 시스템 권한 창은 진짜가 아니다(README.md 참고).
-#   --apk  매니페스트, 리소스, assets를 읽어 올 APK. 주지 않으면 fixture-www 로 작은 APK를 만들어 쓴다.
-#   --sdk  돌릴 API 수준(기본 "29 30 34")
+#   WebView 엔진(크로미움), 카메라, MediaStore 제공자, 시스템 권한 창은 진짜가 아니다(../README.md 참고).
+#   그 앞에 ApiCheck가 래퍼가 쓰는 API가 minSdk(API 29)의 공개 API에 모두 있는지 클래스 파일을 읽어서 본다.
+#   --apk      매니페스트, 리소스, assets를 읽어 올 APK. 주지 않으면 fixture-www 로 작은 APK를 만들어 쓴다.
+#   --classes  이미 컴파일해 둔 래퍼 클래스 폴더. build-apk.sh가 dex로 바꾼 바로 그 클래스 파일을 넘긴다. 주지 않으면 여기서 컴파일한다.
+#   --sdk      돌릴 API 수준(기본 "29 30 34")
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/../tools/env.sh"
-APK=""; SDKS="29 30 34"; VERBOSE=0
+APK=""; CLASSES=""; SDKS="29 30 34"; VERBOSE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) APK="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
+    --classes) CLASSES="$(cd "$2" && pwd)"; shift 2 ;;
     --sdk) SDKS="$2"; shift 2 ;;
     -v) VERBOSE=1; shift ;;
     *) echo "모르는 옵션: $1" >&2; exit 2 ;;
   esac
 done
 need_tools
-[ -s "$CACHE/test-lib/robolectric-4.14.1.jar" ] && [ -s "$CACHE/android-all/android-all-instrumented-10-robolectric-5803371-i7.jar" ] || "$TOOLS/fetch-tools.sh" --with-test
+MIN_SDK="$(sed -n 's/^ *minSdkVersion: *//p' "$ANDROID_DIR/apktool.yml" | tr -d "'\"\r")"
+[ -s "$CACHE/test-lib/robolectric-4.14.1.jar" ] && [ -s "$CACHE/android-all/android-all-instrumented-10-robolectric-5803371-i7.jar" ] \
+  && [ -s "$CACHE/android-all/android-all-instrumented-11-robolectric-6757853-i7.jar" ] \
+  && [ -s "$CACHE/test-lib/animal-sniffer-1.23.jar" ] && [ -s "$CACHE/api/gummy-bears-api-30-0.16.0.signature" ] || "$TOOLS/fetch-tools.sh" --with-test
 W="$WORK/test"; rm -rf "$W"; mkdir -p "$W/app" "$W/shim" "$W/tests" "$W/config/com/android/tools" "$W/android-all"
 TESTLIB="$(ls "$CACHE"/test-lib/*.jar | tr '\n' ':')"
 JAVAC() { javac -Xlint:-options -nowarn -encoding UTF-8 "$@" 2> >(grep -vE '^Picked up |^Note: ' >&2); }
 
 echo "=== 컴파일"
-# 래퍼는 APK에 넣을 때와 같은 옵션으로(--release 8), 같은 프레임워크 jar에 맞춰 컴파일한다
-JAVAC --release 8 -cp "$ANDROID_JAR" -d "$W/app" $(find "$ANDROID_DIR/java" -name '*.java' | sort)
-JAVAC --release 8 -cp "$ANDROID_JAR" -d "$W/shim" $(find "$HERE/shim" -name '*.java' | sort)
-JAVAC --release 11 -cp "$W/app:$W/shim:$TESTLIB$ANDROID_JAR" -d "$W/tests" $(find "$HERE/src" -name '*.java' | sort)
+if [ -n "$CLASSES" ]; then
+  # 빌드가 dex로 바꾼 바로 그 클래스 파일을 실행한다
+  [ -s "$CLASSES/kr/film36/darkroom/MainActivity.class" ] || { echo "래퍼 클래스가 없어요: $CLASSES" >&2; exit 1; }
+  rmdir "$W/app"; ln -s "$CLASSES" "$W/app"
+  echo "    래퍼 클래스: $CLASSES (다시 컴파일하지 않음)"
+else
+  # 래퍼는 APK에 넣을 때와 같은 옵션으로(--release 8), 같은 프레임워크 jar에 맞춰 컴파일한다
+  mapfile -t SRCS < <(find "$ANDROID_DIR/java" -name '*.java' | sort)
+  JAVAC --release 8 -cp "$ANDROID_JAR" -d "$W/app" "${SRCS[@]}"
+fi
+mapfile -t SRCS < <(find "$HERE/shim" -name '*.java' | sort)
+JAVAC --release 8 -cp "$ANDROID_JAR" -d "$W/shim" "${SRCS[@]}"
+mapfile -t SRCS < <(find "$HERE/src" -name '*.java' | sort)
+JAVAC --release 11 -cp "$W/app:$W/shim:$TESTLIB$ANDROID_JAR" -d "$W/tests" "${SRCS[@]}"
 
 echo "=== 시험용 APK"
 if [ -z "$APK" ]; then
@@ -51,6 +67,13 @@ for n in android-all-instrumented-15-robolectric-12650502-i7.jar android-all-15-
   [ -e "$W/android-all/$n" ] || ln -s "$ANDROID_JAR" "$W/android-all/$n"
 done
 CP="$W/tests:$W/app:$W/shim:$W/config:$TESTLIB"
+
+echo "=== API 수준 정적 검사 (minSdk $MIN_SDK)"
+RT29="$W/android-all/android-all-instrumented-10-robolectric-5803371-i7.jar"; RT30="$W/android-all/android-all-instrumented-11-robolectric-6757853-i7.jar"
+AC_ARGS=""; [ $VERBOSE -eq 1 ] && AC_ARGS="-v"
+# 공개 API 목록(SDK의 android.jar에서 뽑은 것)과 시험이 실제로 돌리는 프레임워크 jar, 둘 다에 있어야 통과
+jv -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$W/tests:$TESTLIB" kr.film36.darkroom.ApiCheck "$W/app" "$MIN_SDK" \
+   29="$CACHE/api/gummy-bears-api-29-0.16.0.signature" 29="$RT29" 30="$CACHE/api/gummy-bears-api-30-0.16.0.signature" 30="$RT30" $AC_ARGS
 TESTS="$(cd "$W/tests" && find . -name '*Test.class' | sed 's#^\./##; s#\.class$##; s#/#.#g' | sort | tr '\n' ' ')"
 RC=0
 for SDK in $SDKS; do
@@ -77,5 +100,5 @@ for SDK in $SDKS; do
   if [ $VERBOSE -eq 1 ] || [ $R -ne 0 ]; then grep -v '^Picked up ' "$W/run-$SDK.log"; else grep -E '^(RESULT|FAIL|SKIP)' "$W/run-$SDK.log"; fi
   [ $R -eq 0 ] || RC=1
 done
-[ $RC -eq 0 ] && echo "SMOKE TEST: 모두 통과 (API $SDKS)" || echo "SMOKE TEST: 실패 (기록: $W/run-<API>.log)"
+[ $RC -eq 0 ] && echo "SMOKE TEST: 모두 통과 (API $SDKS, 래퍼 클래스 $(find -L "$W/app" -name '*.class' | wc -l)개 실행)" || echo "SMOKE TEST: 실패 (기록: $W/run-<API>.log)"
 exit $RC

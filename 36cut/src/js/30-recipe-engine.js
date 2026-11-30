@@ -34,9 +34,10 @@ const XYZ2RGB = [[3.2404542, -1.5371385, -0.4985314], [-0.9692660, 1.8760108, 0.
 const BFD = [[0.8951, 0.2664, -0.1614], [-0.7502, 1.7135, 0.0367], [0.0389, -0.0685, 1.0296]];   // 브래드퍼드 색순응 행렬
 const BFD_INV = [[0.9869929, -0.1470543, 0.1599627], [0.4323053, 0.5183603, 0.0492912], [-0.0085287, 0.0400428, 0.9684867]];
 const xyToXYZ = ([x, y]) => [x / y, 1, (1 - x - y) / y];
-// 선형 sRGB에 곱할 3×3 행렬. setK: 카메라에 맞춘 색온도, duvSet: 그 흰색이 궤적에서 벗어난 정도
-function wbMatrix(setK, duvSet) {
-  const ref = mv3(BFD, xyToXYZ(whiteXy(WB_REF, 0))), set = mv3(BFD, xyToXYZ(whiteXy(setK, duvSet)));
+// 선형 sRGB에 곱할 3×3 행렬. setK: 카메라에 맞춘 색온도, duvSet: 그 흰색이 궤적에서 벗어난 정도,
+// refK: 사진이 이미 맞춰져 있는 색온도(보통은 주광 기준 WB_REF. 카메라 화이트 밸런스를 직접 고정했으면 그 값)
+function wbMatrix(setK, duvSet, refK = WB_REF) {
+  const ref = mv3(BFD, xyToXYZ(whiteXy(refK, 0))), set = mv3(BFD, xyToXYZ(whiteXy(setK, duvSet)));
   const D = [[ref[0] / set[0], 0, 0], [0, ref[1] / set[1], 0], [0, 0, ref[2] / set[2]]];
   let M = mul3(XYZ2RGB, mul3(BFD_INV, mul3(D, mul3(BFD, RGB2XYZ))));
   const g = mv3(M, [1, 1, 1]), Y = 0.2126729 * g[0] + 0.7151522 * g[1] + 0.0721750 * g[2];
@@ -343,16 +344,24 @@ const RC_TONE_KO = { sepia: '세피아', red: '빨강', green: '초록', blue: '
 const RC_WB_KO = { auto: '자동', daylight: '주광', shade: '그늘', cloudy: '흐림', 'fl-d': '형광등 D(주광색)', 'fl-n': '형광등 N(주백색)', 'fl-w': '형광등 W(백색)', 'fl-l': '형광등 L(전구색)', tungsten: '텅스텐', cte: 'CTE' };
 const RC_CROSS_KO = ['', '파랑', '자홍', '노랑'];
 function rcDefaults(base) { const B = RC_BASES[base] || RC_BASES.standard; return { sat: 0, hue: 0, key: 0, con: 0, conH: 0, conS: 0, shading: 0, clarity: 0, toning: 0, toneColor: '', filter: 'none', grain: 0, ...(B.def || {}) }; }
-function rcWbMatrix(R) {
+// 레시피가 카메라에 맞추라고 하는 색온도(A-B 보정 포함)와 초록-자홍 쪽 벗어남
+function rcWbSet(R) {
   const fl = /^fl-/.test(R.wb);
   const K = R.wb === 'kelvin' ? clamp(+R.kelvin || WB_REF, 2500, 10000) : RC_WB_K[R.wb] || WB_REF;
   const mired = 1e6 / K - (R.wbA || 0) * RC_STEP_MIRED;   // A(앰버) 쪽: 카메라가 더 푸른 빛을 가정한 것과 같아 사진이 따뜻해짐
   const duv = (fl ? RC_FL_DUV : 0) - (R.wbG || 0) * RC_STEP_DUV;   // G 쪽: 자홍빛 조명을 가정한 것과 같아 사진이 초록으로 기욺
-  const setK = 1e6 / clamp(mired, 1e6 / 20000, 1e6 / 1700);
-  if (Math.abs(setK - WB_REF) < 1 && !duv) return null;
-  return wbMatrix(setK, duv);
+  return { setK: 1e6 / clamp(mired, 1e6 / 20000, 1e6 / 1700), duv };
 }
-function recipeToParams(R) {
+// 화이트 밸런스가 정해진 레시피인지(자동과 CTE는 카메라가 장면을 보고 정하므로 아님)
+const rcWbFixed = R => !!R && (R.wb === 'kelvin' || RC_WB_K[R.wb] != null);
+// refK: 사진이 이미 맞춰져 있는 색온도. 카메라 화이트 밸런스를 그 값에 고정해 찍는 중이면 남은 차이만 계산함
+function rcWbMatrix(R, refK = WB_REF) {
+  const { setK, duv } = rcWbSet(R);
+  if (Math.abs(setK - refK) < 1 && !duv) return null;
+  return wbMatrix(setK, duv, refK);
+}
+// opt.hwK: 카메라 하드웨어의 화이트 밸런스를 이미 이 색온도(K)에 맞춰 둠. 그러면 화이트 밸런스 계산의 기준이 주광 대신 이 값이 됨
+function recipeToParams(R, opt) {
   const B = RC_BASES[R.base] || RC_BASES.standard;
   const p = { ...PARAM_DEFAULT, ...(R.base === 'cross' ? B.variants[clamp((R.cross | 0) - 1, 0, 2)] : B.p) };
   const q = v => clamp(v || 0, -4, 4) / 4;
@@ -372,7 +381,7 @@ function recipeToParams(R) {
       else if (B.toneWarm) p.toneWarm = B.toneWarm;
     }
   }
-  const M = rcWbMatrix(R); if (M) p.wbM = M.map(r => r.map(v => Math.round(v * 1e6) / 1e6));
+  const M = opt && opt.hwK > 0 ? rcWbMatrix(R, opt.hwK) : rcWbMatrix(R); if (M) p.wbM = M.map(r => r.map(v => Math.round(v * 1e6) / 1e6));
   return p;
 }
 function recipeToFx(R) {

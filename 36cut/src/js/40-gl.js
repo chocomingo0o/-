@@ -18,8 +18,10 @@ vec3 toSrgb(vec3 l){ l = clamp(l,0.0,1.0); return mix(l*12.92, 1.055*pow(l, vec3
 // 1단계: 1/4 크기로 줄이면서 선형값과 아주 밝은 부분의 세기(알파)를 저장
 const FS_PRE = COMMON + `
 uniform sampler2D u_src; uniform float u_expo; uniform vec3 u_wb; uniform float u_thr;
+uniform vec4 u_srcT;   // 원본에서 읽을 자리(시작 xy, 크기 zw). 카메라 화면을 자르고 확대할 때 씀. 사진은 늘 (0,0,1,1)
 void main(){
-  vec3 lin = texture(u_src, v_uv).rgb * u_wb * u_expo;
+  vec2 suv = u_srcT.xy + v_uv * u_srcT.zw;
+  vec3 lin = texture(u_src, suv).rgb * u_wb * u_expo;
   float l = dot(lin, LUMA);
   o = encRT(vec4(lin, l * smoothstep(u_thr, u_thr + 0.2, l)));
 }`;
@@ -44,6 +46,7 @@ uniform float u_expo; uniform vec3 u_wb;
 uniform bool u_bypass, u_useBlur, u_mono;
 uniform float u_hal, u_bloom, u_vig, u_leak, u_grain, u_cells, u_fade, u_white, u_leakRad, u_clar;
 uniform vec2 u_res, u_leakPos; uniform vec3 u_leakCol; uniform uint u_seed;
+uniform vec4 u_srcT;
 
 uint pcg(uint v){ uint s = v*747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s)*277803737u; return (w >> 22u) ^ w; }
 float rnd(ivec2 p, uint salt){ return float(pcg(uint(p.x) ^ pcg(uint(p.y) ^ salt)))*(1.0/4294967295.0); }
@@ -68,7 +71,8 @@ vec3 lut(vec3 c){
   return texture(u_lut, c*((u_lutN - 1.0)/u_lutN) + 0.5/u_lutN).rgb;
 }
 void main(){
-  vec3 lin = texture(u_src, v_uv).rgb;   // sRGB 텍스처라서 읽을 때 이미 선형값
+  vec2 suv = u_srcT.xy + v_uv * u_srcT.zw;
+  vec3 lin = texture(u_src, suv).rgb;   // sRGB 텍스처라서 읽을 때 이미 선형값
   vec2 px = v_uv*u_res;
   if (u_bypass){ o = vec4(toSrgb(lin), 1.0); return; }
   lin *= u_wb*u_expo;
@@ -199,18 +203,22 @@ function blurPass(src, dst, dx, dy) {
 }
 
 // 렌더링 값 준비
+const SRC_ALL = [0, 0, 1, 1];
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// 카메라가 켜져 있는 동안만 쓰는 덧값(66-camera.js가 채움). gain: 기기가 노출 보정을 못 할 때의 소프트웨어 이득,
+// lut: 카메라 화이트 밸런스를 직접 맞췄을 때 남은 차이만 흉내 내는 LUT. 현상소에서는 늘 null이라 결과가 달라지지 않음
+let camOver = null;
 function renderParams(over) {
-  const a = state.adjust, e = state.effects;
+  const a = state.adjust, e = state.effects, co = state.mode === 'camera' ? camOver : null;
   const t = a.temp / 100, ti = a.tint / 100;
   let wb = [1 + 0.2 * t, 1 - 0.12 * ti, 1 - 0.2 * t];
   const y = wb[0] * 0.2126 + wb[1] * 0.7152 + wb[2] * 0.0722; wb = wb.map(v => v / y);
-  const expo = Math.pow(2, a.exposure);
+  const expo = co ? Math.pow(2, a.exposure) * co.gain : Math.pow(2, a.exposure);
   const rnd = mulberry32(state.seed), side = Math.floor(rnd() * 4), along = 0.15 + rnd() * 0.7;
   const leakPos = [[along, -0.05], [1.05, along], [along, 1.05], [-0.05, along]][side];
   const warmPick = rnd();
   const look = looks.get(state.lookId);
-  const lut = look && look.status === 'ready' ? look.lut : null;
+  const lut = look && look.status === 'ready' ? (co && co.lut && co.lutFor === look.lut ? co.lut : look.lut) : null;
   return Object.assign({
     bypass: state.compare, lut, lutMix: lut ? a.mix / 100 : 0,
     expo, wb, fade: a.fade / 100,
@@ -222,12 +230,14 @@ function renderParams(over) {
   }, over || {});
 }
 function renderGL(srcTex, w, h, R, target) {
+  const srcT = R.srcT || SRC_ALL;
   const useBlur = !R.bypass && (R.hal > 0.001 || R.bloom > 0.001 || Math.abs(R.clar || 0) > 0.001);
   if (useBlur) {
     const C = ensureChain(w, h);
     gl.useProgram(P.pre.p); bindTex(0, gl.TEXTURE_2D, srcTex);
     gl.uniform1i(P.pre.u('u_src'), 0); gl.uniform1i(P.pre.u('u_enc'), floatRT ? 0 : 1);
     gl.uniform1f(P.pre.u('u_expo'), R.expo); gl.uniform3fv(P.pre.u('u_wb'), R.wb); gl.uniform1f(P.pre.u('u_thr'), 0.72);
+    gl.uniform4fv(P.pre.u('u_srcT'), srcT);
     drawTo(C.a, C.a.w, C.a.h);
     gl.useProgram(P.blur.p); gl.uniform1i(P.blur.u('u_enc'), floatRT ? 0 : 1);
     blurPass(C.a, C.ta, 1.25 / C.a.w, 0); blurPass(C.ta, C.a, 0, 1.25 / C.a.h);
@@ -256,7 +266,8 @@ function renderGL(srcTex, w, h, R, target) {
   gl.uniform1f(U('u_leak'), R.leak); gl.uniform1f(U('u_grain'), R.grain); gl.uniform1f(U('u_cells'), R.cells);
   gl.uniform1f(U('u_fade'), R.fade); gl.uniform1f(U('u_white'), R.white); gl.uniform1f(U('u_leakRad'), R.leakRad); gl.uniform1f(U('u_clar'), R.clar || 0);
   gl.uniform2f(U('u_res'), w, h); gl.uniform2fv(U('u_leakPos'), R.leakPos); gl.uniform3fv(U('u_leakCol'), R.leakCol);
-  gl.uniform1ui(U('u_seed'), state.seed >>> 0);
+  gl.uniform4fv(U('u_srcT'), srcT);
+  gl.uniform1ui(U('u_seed'), (R.seed == null ? state.seed : R.seed) >>> 0);   // 카메라는 장면마다 다른 값을 줘서 입자가 살아 움직임
   drawTo(target, w, h);
 }
 
