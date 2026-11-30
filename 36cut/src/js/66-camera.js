@@ -29,7 +29,7 @@ let camOutW = 0, camOutH = 0, camMirror = false, camFrameMs = 1000 / 30, camZoom
 let camLockModes = [], camFocusBack = 0, camWake = null, camAudio = null, camThumbCv = null;
 let camCountTimer = 0, camCountDone = null;
 let camRec = null, camRecSize = null;            // 녹화 중인 것과 그 크기(녹화 중에는 캔버스 크기를 바꾸지 않음)
-const camAd = { last: 0, sum: 0, n: 0, good: 0, failed: 0 };          // 뷰파인더 크기를 스스로 맞추는 데 쓰는 측정값
+const camAd = { last: 0, sum: 0, n: 0, pf: 0, frames: 0, nf: 0, good: 0, failed: 0 };   // 뷰파인더 크기를 스스로 맞추는 데 쓰는 측정값
 const camWb = { state: 'idle', forLut: null, K: 0, hwK: 0, lut: null, touched: false };   // 실험 기능: 카메라 화이트 밸런스 직접 맞추기
 
 const camErrOf = e => ({ NotAllowedError: 'denied', SecurityError: 'denied', NotFoundError: 'notfound', OverconstrainedError: 'notfound', NotReadableError: 'busy', AbortError: 'busy' })[e && e.name] || 'failed';
@@ -244,7 +244,7 @@ async function camStart() {
     if (state.compare) { const b = $('#btnCompare'); if (b) b.click(); }   // 현상소에서 켜 둔 원본 보기가 뷰파인더까지 따라오지 않게
     camOver = { gain: 1, lut: null, lutFor: null };
     camFrames = 0; camFrameNo = 0; camPaused = 0; camDrawErr = false; camUseRaf = false; camLastT = -1; camOutW = camOutH = 0;
-    camAd.last = 0; camAd.sum = 0; camAd.n = 0; camAd.good = 0;
+    camAdaptReset(); camAd.good = 0;
     const host = $('#camHost'); host.textContent = ''; host.appendChild(glCanvas);
     glCanvas.style.transform = camMirror ? 'scaleX(-1)' : '';   // 앞 카메라는 거울처럼 보여 주기만 하고, 저장하는 사진과 동영상은 뒤집지 않음
     cam.on = true; cam.starting = false;
@@ -314,14 +314,14 @@ function camLoop() {
   if (!camUseRaf && camVideo.requestVideoFrameCallback) { if (!camRvfc) camRvfc = camVideo.requestVideoFrameCallback(camOnVideoFrame); }
   else if (!camRaf) camRaf = requestAnimationFrame(camOnRaf);
 }
-function camOnVideoFrame(now) { camRvfc = 0; if (!cam.on || !camVideo) return; camLoop(); camDraw(now); }
+function camOnVideoFrame(now, meta) { camRvfc = 0; if (!cam.on || !camVideo) return; camLoop(); camDraw(now, meta); }
 function camOnRaf(now) {
   camRaf = 0; if (!cam.on || !camVideo) return;
   camLoop();
   const t = camVideo.currentTime; if (t === camLastT) return;   // 새 장면이 없으면 건너뜀
   camLastT = t; camDraw(now);
 }
-function camDraw(now) {
+function camDraw(now, meta) {
   if (camPaused || !gl || !P || gl.isContextLost() || !camVideo) return;
   const v = camVideo, sw = v.videoWidth, sh = v.videoHeight;      // 휴대폰을 돌리면 가로세로가 바뀌므로 매번 읽음
   if (!sw || !sh || v.readyState < 2) return;
@@ -335,7 +335,7 @@ function camDraw(now) {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     G = camGeom(sw, sh);
     // 입자는 장면마다 새로 뿌려야 살아 보임. 빛샘 자리는 renderParams가 롤의 seed로만 정하므로 움직이지 않음
-    const R = renderParams({ bypass: cam.hold || state.compare, srcT: G.T, seed: (state.seed + camFrameNo * 7919) >>> 0 });
+    const R = renderParams({ bypass: (cam.hold && !cam.recording) || state.compare, srcT: G.T, seed: (state.seed + camFrameNo * 7919) >>> 0 });
     if (!cam.texture) { R.grain = 0; R.hal = 0; R.bloom = 0; R.leak = 0; R.clar = 0; }   // 질감을 끄면 색과 비네팅만
     renderGL(camTex, G.ow, G.oh, R);
   } catch (e) {
@@ -347,17 +347,21 @@ function camDraw(now) {
   else if (camFrames === 1) camUiSync();
   if (camFrames === 1 || camNeedThumb) { camNeedThumb = false; camSnapshotThumb(); }
   if (camFrames % 8 === 1) camWbPoll();
-  camAdapt(now);
+  camAdapt(now, meta);
 }
-// 그리는 간격이 카메라의 장면 간격보다 눈에 띄게 길면(기기가 버거움) 뷰파인더 그림을 한 단계 줄이고, 한동안 여유가 있으면 다시 키움
-function camAdapt(now) {
+// 그리는 간격이 카메라의 장면 간격보다 눈에 띄게 길면(기기가 버거움) 뷰파인더 그림을 한 단계 줄이고, 한동안 여유가 있으면 다시 키움.
+// 카메라가 그사이 보낸 장면 수(presentedFrames)를 알려 주는 브라우저에서는 그 수로 센다. 어두운 곳에서는 카메라가 스스로 느려지는데,
+// 시간만 재면 그것을 기기가 버거운 것으로 잘못 보기 때문이다. 알려 주지 않으면 카메라가 밝힌 초당 장면 수와 견줌
+function camAdaptReset() { const A = camAd; A.last = 0; A.sum = 0; A.n = 0; A.pf = 0; A.frames = 0; A.nf = 0; }
+function camAdapt(now, meta) {
   const A = camAd;
-  if (cam.recording || camRecSize) { A.last = 0; A.sum = 0; A.n = 0; A.good = 0; return; }   // 녹화 중에는 크기를 건드리지 않음
-  if (A.last) { A.sum += now - A.last; A.n++; }
-  A.last = now;
+  if (cam.recording || camRecSize) { camAdaptReset(); A.good = 0; return; }   // 녹화 중에는 크기를 건드리지 않음
+  const pf = meta && meta.presentedFrames > 0 ? meta.presentedFrames : 0;
+  if (A.last) { A.sum += now - A.last; A.n++; if (pf && A.pf && pf >= A.pf) { A.frames += pf - A.pf; A.nf++; } }
+  A.last = now; A.pf = pf;
   if (A.n < 45) return;
-  const ratio = A.sum / A.n / camFrameMs, i = CAM_CAPS.indexOf(cam.previewCap);
-  A.sum = 0; A.n = 0;
+  const ratio = A.nf === A.n ? A.frames / A.n : A.sum / A.n / camFrameMs, i = CAM_CAPS.indexOf(cam.previewCap);
+  A.sum = 0; A.n = 0; A.frames = 0; A.nf = 0;
   if (ratio > 1.45) { A.good = 0; if (i >= 0 && i < CAM_CAPS.length - 1) { A.failed = cam.previewCap; cam.previewCap = CAM_CAPS[i + 1]; } }
   else if (ratio < 1.15) {
     A.good += 45;
@@ -366,7 +370,7 @@ function camAdapt(now) {
   } else A.good = 0;
 }
 function camPause() { camPaused++; }
-function camResumeDraw() { camPaused = Math.max(0, camPaused - 1); camAd.last = 0; camAd.sum = 0; camAd.n = 0; }
+function camResumeDraw() { camPaused = Math.max(0, camPaused - 1); camAdaptReset(); }
 
 /* ---- 필름 썸네일 바탕(명세 6.7): 지금 화면의 가운데를 3:2로 잘라 192×128로 올림 ---- */
 function camSnapshotThumb() {
@@ -542,7 +546,7 @@ async function camRecStart() {
     rec.onstop = () => camRecFinish(R);
     rec.start(1000);
     camRec = R; started = true;
-    cam.recording = true; cam.recMs = 0; camUiRec(0);
+    cam.recording = true; cam.hold = false; cam.recMs = 0; camUiRec(0);
     R.timer = setInterval(() => {
       cam.recMs = performance.now() - R.t0; camUiRec(cam.recMs);
       if (cam.recMs >= CAM_REC_LIMIT) camRecStop('limit');
@@ -623,7 +627,7 @@ if (gl) {
   });
   // 90-events.js가 셰이더와 LUT을 다시 만든 다음 차례에, 실시간 텍스처와 썸네일 바탕을 새로 만들게 함
   glCanvas.addEventListener('webglcontextrestored', () => setTimeout(() => {
-    camTex = null; camDrawErr = false; camAd.last = 0;
+    camTex = null; camDrawErr = false; camAdaptReset();
     if (cam.on) { camNeedThumb = true; camLoop(); }
   }, 0));
 }

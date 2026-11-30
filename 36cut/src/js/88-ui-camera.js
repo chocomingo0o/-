@@ -202,7 +202,10 @@ function bindCamUI() {
   $('#camFlip').addEventListener('click', async () => { await camFlip(); camSave(); camUiSync(); });
   $('#camEvBtn').addEventListener('click', () => { cam.dial = cam.dial === 'ev' ? 'zoom' : 'ev'; camUiSync(); });
   // 원본 보기: 누르고 있는 동안만
-  const hold = $('#camHold'), setHold = on => { if (cam.hold === on) return; cam.hold = on; camUiSync(); };
+  const hold = $('#camHold'), setHold = on => {
+    if (on && cam.recording) { toast('녹화 중에는 원본 보기를 쓸 수 없어요. 녹화되는 화면까지 바뀌기 때문이에요.'); return; }
+    if (cam.hold === on) return; cam.hold = on; camUiSync();
+  };
   hold.addEventListener('pointerdown', e => { if (e.button) return; try { hold.setPointerCapture(e.pointerId); } catch { /* 잡지 못해도 동작 */ } setHold(true); });
   ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(n => hold.addEventListener(n, () => setHold(false)));
   hold.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { setHold(true); e.preventDefault(); } });

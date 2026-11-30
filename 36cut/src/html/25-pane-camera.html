@@ -5,7 +5,7 @@
           <label><input type="radio" name="camHq" value="1" checked><span>센서 원본으로 찍기</span></label>
           <label><input type="radio" name="camHq" value="0"><span>빠르게 찍기</span></label>
         </div>
-        <p class="note">센서 원본으로 찍기는 카메라가 낼 수 있는 가장 큰 사진을 받아서 필름을 입혀요. 찍고 나서 조금 기다려야 해요. 빠르게 찍기는 뷰파인더로 들어오던 영상의 한 장면을 그대로 써서 바로 찍히지만 사진이 작아요.</p>
+        <p class="note">센서 원본으로 찍기는 카메라에 정지 사진을 따로 청해서 영상보다 큰 사진(긴 변 4608px까지)을 받아 필름을 입혀요. RAW 파일은 아니고, 찍고 나서 조금 기다려야 해요. 빠르게 찍기는 뷰파인더로 들어오던 영상의 한 장면을 그대로 써서 바로 찍히지만 사진이 작아요. 정지 사진을 따로 주는 기능은 기기에 따라 지원하지 않아요. 그때는 센서 원본으로 찍기를 골라도 빠르게 찍기처럼 찍혀요.</p>
         <label class="check"><input type="checkbox" id="camShutterSound"> 셔터 소리 내기</label>
       </fieldset>
       <hr class="divider">
@@ -16,27 +16,28 @@
           <label><input type="radio" name="camRes" value="1080"><span>1080p</span></label>
         </div>
         <label class="check"><input type="checkbox" id="camRecAudio"> 소리도 녹음하기</label>
-        <p class="note">1080p는 화면이 더 또렷하지만 휴대폰이 필름 효과를 매 장면 계산하느라 더 뜨거워지고 끊길 수 있어요. 끊기면 720p로 낮추거나 뷰파인더의 필름 질감을 꺼 보세요.</p>
+        <p class="note">1080p는 화면이 더 또렷하지만 휴대폰이 필름 효과를 매 장면 계산하느라 더 뜨거워지고 끊길 수 있어요. 끊기면 720p로 낮추거나 뷰파인더의 필름 질감을 꺼 보세요. 카메라가 보내는 영상이 고른 해상도보다 작으면 그 크기로 녹화해요.</p>
+        <p class="note">한 번에 10분까지 녹화하고, 10분이 되면 저절로 저장해요. 화면을 끄거나 다른 앱으로 가도 그때까지 찍은 것을 저장하고 녹화를 마쳐요. 파일은 MP4로 만들고, MP4 녹화는 기기에 따라 지원하지 않아요. 그때는 WebM으로 만들어요. 마이크는 녹화하는 동안에만 써요.</p>
       </fieldset>
       <hr class="divider">
       <fieldset class="group">
         <legend>화면</legend>
         <label class="check"><input type="checkbox" id="camGridOn"> 3분할 격자 보기</label>
         <label class="check"><input type="checkbox" id="camTextureOn"> 필름 질감 미리보기</label>
-        <p class="note">필름 질감은 입자, 할레이션, 확산, 빛샘, 클래리티를 말해요. 끄면 뷰파인더와 동영상에 색만 입혀서 휴대폰이 덜 힘들어요.</p>
+        <p class="note">필름 질감은 입자, 할레이션, 확산, 빛샘, 클래리티를 말해요. 끄면 뷰파인더와 동영상에 색만 입혀서 휴대폰이 덜 힘들어요. 사진에는 꺼 두어도 효과 탭에서 정한 질감이 그대로 들어가요.</p>
       </fieldset>
       <hr class="divider">
       <fieldset class="group">
         <legend>필름 롤</legend>
         <p class="roll"><span class="roll-num" id="rollLeft">36</span><span>컷 남았어요. 한 롤은 36컷이에요.</span></p>
         <div class="row"><button class="btn small" type="button" id="btnNewRoll">새 롤 넣기</button></div>
-        <p class="note">새 롤을 넣으면 남은 컷이 36으로 돌아가고 입자 무늬와 빛샘 위치가 새로 정해져요.</p>
+        <p class="note">새 롤을 넣으면 남은 컷이 36으로 돌아가고 입자 무늬와 빛샘 위치가 새로 정해져요. 36컷을 다 찍으면 저절로 새 롤을 넣어요.</p>
       </fieldset>
       <hr class="divider">
       <fieldset class="group">
         <legend>실험 기능</legend>
         <label class="check"><input type="checkbox" id="camHwWb" aria-describedby="camHwWbNote"> 레시피 화이트 밸런스를 카메라에 직접 맞추기</label>
-        <p class="note" id="camHwWbNote">화이트 밸런스가 정해진 레시피(주광, 그늘, 색온도 값 등)를 고르면 카메라의 화이트 밸런스를 그 색온도에 고정해요. 실제 카메라에서 화이트 밸런스를 고정했을 때처럼 조명의 색이 사진에 남아요. 예를 들어 주광에 맞추면 전구 아래는 따뜻하게, 그늘은 푸르게 찍혀요. 끄면 카메라가 자동으로 맞춘 색을 주광에서 찍은 것으로 보고 레시피의 화이트 밸런스를 계산해서 입혀요. 기기에 따라 지원하지 않아요. 지원하지 않으면 끈 것과 똑같이 동작해요.</p>
+        <p class="note" id="camHwWbNote">화이트 밸런스가 정해진 레시피(주광, 그늘, 색온도 값 등)를 고르면 카메라의 화이트 밸런스를 그 색온도에 고정해요. 실제 카메라에서 화이트 밸런스를 고정했을 때처럼 조명의 색이 사진에 남아요. 예를 들어 주광에 맞추면 전구 아래는 따뜻하게, 그늘은 푸르게 찍혀요. 끄면 카메라가 자동으로 맞춘 색을 주광에서 찍은 것으로 보고 레시피의 화이트 밸런스를 계산해서 입혀요. 초록과 자홍 쪽 보정처럼 카메라에 맞출 수 없는 부분은 켜 두어도 계산으로 입혀요. 카메라가 실제로 맞췄다고 알려 준 색온도를 믿고 남은 차이를 계산하므로 결과가 기기마다 조금 다를 수 있어요. 기기에 따라 지원하지 않아요. 지원하지 않으면 끈 것과 똑같이 동작해요.</p>
       </fieldset>
       <hr class="divider">
       <fieldset class="group">

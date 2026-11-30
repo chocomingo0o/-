@@ -883,7 +883,7 @@ if (want('video')) {
     must(gum0.length >= 1 && gum0.every(c => !c.audio) && gum0.at(-1).video.width.ideal === 1280 && gum0.at(-1).video.height.ideal === 720, '카메라를 켤 때의 요청이 달라요: ' + JSON.stringify(gum0));
     must((await page.evaluate(() => window.__awake)).at(-1) === true, '화면 켜 두기를 청하지 않았어요');
     await settle(page, 600); await shot(page, 'cam-video.png');
-    let size = null, locked = null;
+    let size = null, locked = null, holdOff = null;
     const f = await record(3300, async () => {
       size = await camGrab(page);
       locked = await page.evaluate(() => ['camAspect', 'camQuality', 'btnKindPhoto', 'btnAlbum'].every(id => document.getElementById(id).disabled) && !document.querySelector('#camTexture').disabled && !document.querySelector('#camRec').hidden);
@@ -892,10 +892,17 @@ if (want('video')) {
       await page.waitForTimeout(500);
       must(await recState(page) === '1', '필름을 바꿨더니 녹화가 멈췄어요');
       await shot(page, 'cam-recording.png');
+      // 녹화 중에 원본 보기를 누르면 녹화되는 화면까지 바뀌므로 받지 않고 까닭을 알려 줌
+      const hb = await page.locator('#camHold').boundingBox();
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down();
+      await waitToast(page, /녹화 중에는 원본 보기를 쓸 수 없어요/);
+      holdOff = await page.evaluate(() => document.querySelector('#camRawTag').hidden);
+      await page.mouse.up();
     });
     firstFile = f.file;
     must(size.w === 1280 && size.h === 720, `녹화 중 캔버스가 ${size.w}x${size.h}`);
     must(locked, '녹화 중인데 비율, 해상도, 종류, 현상소 버튼이 잠기지 않았거나 녹화 표시가 없어요');
+    must(holdOff, '녹화 중인데 원본 보기가 켜졌어요');
     await waitToast(page, /동영상을 저장했어요\./);
     must(/^36cut_\d{8}_\d{6}\.(mp4|webm)$/.test(f.name) && /^video\/(mp4|webm)$/.test(f.mime) && f.name.endsWith(fileExt(f)), `파일 ${f.name} ${f.mime}`);
     // 조각을 차례로 받았는지: 녹화기가 내놓은 조각을 그대로 이은 것과 브리지가 받은 것이 한 바이트도 다르지 않아야 함
@@ -1236,9 +1243,11 @@ if (want('hw')) {
 if (want('v11')) {
   await check('현상소 그림이 v1.1 빌드와 픽셀 하나까지 같음(예시 장면, 같은 필름, 같은 크기)', async () => {
     must(V11_HTML, 'v1.1 빌드를 찾지 못했어요. FILM36_V11에 v1.1의 index.html 경로를 주세요');
+    // 레시피 엔진도 그대로인지 보려고 화이트 밸런스와 보정이 들어간 내 레시피 하나를 두 빌드에 똑같이 넣어 둠
+    const RECIPE = { id: 'mr-v11', name: '시험 레시피', recipe: { base: 'posi', sat: 2, con: 1, wb: 'tungsten', wbA: 2, wbG: -1 } };
     const render = async (url, lookId, save) => {
       const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 }, deviceScaleFactor: 1 });
-      await ctx.addInitScript(fakeBridge, ['photo', '', true, { settings: { lookId } }]);
+      await ctx.addInitScript(fakeBridge, ['photo', '', true, { settings: { lookId }, store: { myRecipes: [RECIPE] } }]);
       const page = await ctx.newPage(); const errors = [];
       page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', e => errors.push('pageerror: ' + e.message));
       await page.goto(url);
@@ -1256,7 +1265,7 @@ if (want('v11')) {
     };
     const base = URL0.replace('/index.html', ''), out = [];
     let plain = null;
-    for (const [lookId, save] of [['o-plain', false], ['kodak-ektar-100', true], ['o-cinema', false], ['ilford-hp5-plus-400', false]]) {
+    for (const [lookId, save] of [['o-plain', false], ['kodak-ektar-100', true], ['o-cinema', false], ['ilford-hp5-plus-400', false], ['mr-v11', false]]) {
       const a = await render(base + '/v11/index.html', lookId, save), b = await render(URL0, lookId, save);
       must(a.px.length === 600 * 400 * 4 && b.px.length === a.px.length, '미리보기 크기가 달라요');
       let bad = 0; for (let i = 0; i < a.px.length; i += 4) if (a.px[i] !== b.px[i] || a.px[i + 1] !== b.px[i + 1] || a.px[i + 2] !== b.px[i + 2] || a.px[i + 3] !== b.px[i + 3]) bad++;
