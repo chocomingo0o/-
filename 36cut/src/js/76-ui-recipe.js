@@ -63,6 +63,7 @@ function syncRecipeControls() {
   $('#rcFilter').value = rc.filter; $('#rcToneColor').value = rc.toneColor || '';
   for (const [name, v] of [['rcGrain', rc.grain], ['rcGrainSize', rc.grainSize], ['rcCross', rc.cross]]) { const e = $(`input[name="${name}"][value="${v}"]`); if (e) e.checked = true; }
   $('#rcWb').value = rc.wb; $('#rcKelvin').value = rc.kelvin; $('#rcUseEv').checked = rc.useEv !== false;
+  $('#rcHlc').value = RC_HLC[rc.hlc] != null ? rc.hlc : 'off'; $('#rcShc').value = RC_SHC[rc.shc] != null ? rc.shc : 'off';
   updateRecipePanel();
 }
 function updateRecipePanel() {
@@ -80,13 +81,32 @@ function updateRecipePanel() {
   show('sat', !mono); show('hue', !mono); show('hdr', rc.base === 'hdr'); show('toning', !!B.tone && rc.toneColor !== 'bw');
   $('#rcWbNote').textContent = RC_WB_NOTE[rc.wb] || '';
   const l = looks.get(state.lookId), hasDraft = looks.has('r-draft');
+  updateRecipeSource(l);
   const keep = "남기려면 먼저 '레시피 편집 중' 룩을 골라 내 레시피로 저장하세요.";
   $('#rcStatus').textContent = l && l.id === 'r-draft' ? "바꾼 값은 '레시피 편집 중' 룩에 바로 반영돼요."
     : (l && l.recipe ? `${josa(l.name, '을', '를')} 불러왔어요. ` : '지금 고른 룩은 레시피가 아니에요. ')
       + (hasDraft ? `값을 바꾸거나 글을 읽어 오면 지금 있는 '레시피 편집 중' 룩을 덮어써요. ${keep}` : "값을 바꾸거나 글을 읽어 오면 '레시피 편집 중' 룩이 생겨요.");
 }
+// 출처가 있는 레시피를 골랐을 때: 누가 만든 레시피인지, 어느 페이지에 있는지, 원래 설정이 무엇이었는지 보여 줌.
+// 앱은 인터넷에 나가지 않으므로 주소는 누르는 링크가 아니라 글로 적음
+const RC_SRC_NOTE = {
+  gr3: '설정 값은 글쓴이가 공개한 그대로예요. 색은 이 앱의 엔진으로 흉내 낸 근사라서 카메라로 찍은 사진과 똑같지 않아요. 노출 보정이 범위로 적힌 레시피는 가운데 값을 넣었고, 샤프니스와 노이즈 감소, ISO는 흉내 내지 않아요.',
+  gr2: 'GR II의 1~9 눈금을 이 앱의 -4~+4 칸으로 옮긴 추정값이에요. 5를 처음 값으로 보고 채도는 한 단계를 한 칸으로, 대비는 한 단계를 반 칸으로 옮겼어요. 그래서 +2.5 같은 반 칸이 있고, 그 슬라이더를 움직이면 정수로 바뀌어요. 색은 이 앱의 근사라서 카메라와 똑같지 않고, 샤프니스는 흉내 내지 않아요.'
+};
+function updateRecipeSource(l) {
+  const box = $('#rcSrcBox'), on = !!(l && l.recipe && l.src && l.src.name);
+  box.hidden = !on; if (!on) return;
+  $('#rcSrcName').textContent = `출처: ${l.src.name}`;
+  $('#rcSrcUrl').textContent = l.src.url || '';
+  $('#rcSrcNote').textContent = [RC_SRC_NOTE[l.cat] || '', l.note || ''].filter(Boolean).join(' ');
+  const multi = /\n/.test(l.orig || ''), line = $('#rcSrcOrigLine'), more = $('#rcSrcOrigBox');
+  line.hidden = !l.orig || multi; more.hidden = !l.orig || !multi;
+  line.textContent = l.orig && !multi ? `출처에 적힌 원래 설정: ${l.orig}` : '';
+  $('#rcSrcOrig').textContent = multi ? l.orig : '';
+}
 // 레시피 값이 바뀌면 '레시피 편집 중' 룩을 만들거나 고침. opt.fx가 false면 효과 탭은 건드리지 않음
 function onRecipeChange(key, opt = {}) {
+  if (key === 'shading' || key === 'base') delete rc.shadeAbs;   // 셰이딩을 직접 고치면 GR II에서 옮긴 값이 아니므로 방향 설정을 다시 따름
   store.set('recipe', rc);
   const first = state.lookId !== 'r-draft';
   if (first && !opt.noSnapshot) rcSnapshot('레시피 편집을 시작하기 전');
@@ -193,6 +213,8 @@ function bindRecipeUI() {
   $('#rcWb').addEventListener('change', e => { rc.wb = e.target.value; onRecipeChange('wb'); });
   $('#rcKelvin').addEventListener('change', e => { const v = Math.round(clamp(+e.target.value || 5200, 2500, 10000) / 100) * 100; rc.kelvin = v; e.target.value = v; onRecipeChange('wb'); });
   $('#rcUseEv').addEventListener('change', e => { rc.useEv = e.target.checked; onRecipeChange('useEv'); });
+  $('#rcHlc').addEventListener('change', e => { rc.hlc = e.target.value; onRecipeChange('hlc'); });
+  $('#rcShc').addEventListener('change', e => { rc.shc = e.target.value; onRecipeChange('shc'); });
   for (const [id, key] of [['#rcShadingFlip', 'shadingFlip'], ['#rcShadowFlip', 'shadowFlip']]) {
     $(id).checked = !!RC_OPT[key];
     $(id).addEventListener('change', e => { RC_OPT[key] = e.target.checked; store.set('rcOpt', { shadingFlip: RC_OPT.shadingFlip, shadowFlip: RC_OPT.shadowFlip }); rebuildRecipeLooks(key); });

@@ -232,6 +232,12 @@ svg.i{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .note{font-size:12.5px;color:var(--muted)}
 .note.warn{color:var(--accent-text)}
+/* 레시피 출처 상자: 주소는 누를 수 없는 글로 보여 주고(앱은 인터넷에 나가지 않음) 길게 눌러 복사할 수 있게 함 */
+.srcbox{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
+.srcbox .srcname{font-size:13.5px;font-weight:700}
+.srcbox .srcurl{font-family:var(--font-mono);font-size:12px;color:var(--fg-soft);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.srcbox summary{display:flex;align-items:center;min-height:44px;font-size:13px;color:var(--accent-text);cursor:pointer}
+.srcbox pre{margin:0;font-family:var(--font-mono);font-size:12px;line-height:1.55;color:var(--fg-soft);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .divider{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
 .sec-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .sec-title h2{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.04em}
@@ -719,6 +725,13 @@ body.typing .bsheet{top:calc(10px + clamp(120px,22vh,340px) + 8px)}
     <div class="tabpanel" role="tabpanel" id="pane-recipe" aria-labelledby="tab-recipe" hidden>
       <p class="note">리코 GR의 레시피 값을 넣거나 레시피 글을 붙여 넣으면 이 앱의 색 엔진으로 비슷한 느낌을 내요. 카메라의 실제 색 처리를 가져온 게 아니라서 카메라 사진과 똑같지는 않아요.</p>
       <p class="note warn" id="rcStatus"></p>
+      <div class="srcbox" id="rcSrcBox" hidden>
+        <p class="srcname" id="rcSrcName"></p>
+        <p class="srcurl" id="rcSrcUrl"></p>
+        <p class="note" id="rcSrcNote"></p>
+        <p class="note" id="rcSrcOrigLine" hidden></p>
+        <details id="rcSrcOrigBox" hidden><summary>출처에 적힌 원래 설정 보기</summary><pre id="rcSrcOrig"></pre></details>
+      </div>
       <div class="row" id="rcUndoRow" hidden>
         <button class="btn small" type="button" id="btnRcUndo">되돌리기</button>
         <span class="note" id="rcUndoNote"></span>
@@ -783,6 +796,16 @@ body.typing .bsheet{top:calc(10px + clamp(120px,22vh,340px) + 8px)}
       <div id="ctlRecipeEv" class="tabpanel"></div>
       <label class="check"><input type="checkbox" id="rcUseEv" checked> 노출 보정을 조절 탭의 노출에 넣기</label>
       <fieldset class="group">
+        <legend>하이라이트 보정과 섀도 보정</legend>
+        <label class="field">하이라이트 보정<select id="rcHlc" aria-describedby="rcDrNote">
+          <option value="off">끔</option><option value="auto">자동</option><option value="on">켬</option>
+        </select></label>
+        <label class="field">섀도 보정<select id="rcShc" aria-describedby="rcDrNote">
+          <option value="off">끔</option><option value="auto">자동</option><option value="low">약(Low)</option><option value="medium">중(Medium)</option><option value="high">강(High)</option>
+        </select></label>
+        <p class="note" id="rcDrNote">GR III가 사진을 찍을 때 밝은 부분과 어두운 부분의 계조를 살리는 기능이에요. 이미 찍힌 사진에서는 똑같이 할 수 없어서, 하이라이트 보정은 밝은 중간 톤을 조금 완만하게, 섀도 보정은 어두운 부분을 조금 밝게 하는 것으로만 흉내 내요. 실제 세기는 공개되지 않아서 일부러 작게 잡은 추측이에요. 자동은 카메라가 장면마다 정하는 값이라 가장 약하게 두었어요.</p>
+      </fieldset>
+      <fieldset class="group">
         <legend>출처마다 방향이 다른 항목</legend>
         <label class="check"><input type="checkbox" id="rcShadingFlip"> 셰이딩 +를 가장자리가 어두워지는 쪽으로 읽기</label>
         <label class="check"><input type="checkbox" id="rcShadowFlip"> 대비(섀도) +를 그림자가 더 어두워지는 쪽으로 읽기</label>
@@ -795,7 +818,7 @@ body.typing .bsheet{top:calc(10px + clamp(120px,22vh,340px) + 8px)}
         <button class="btn small" type="button" id="btnRcCopy">레시피 글로 복사</button>
         <button class="btn small ghost" type="button" id="btnRcReset">처음 값으로</button>
       </div>
-      <p class="note">레시피를 불러오면 효과 탭의 입자, 비네팅, 클래리티와 조절 탭의 노출이 레시피에 맞춰 바뀌어요. 할레이션, 확산, 빛샘은 카메라에 없는 필름 효과라서 그대로 두니, 필요 없으면 효과 탭에서 꺼 주세요. 샤프니스, 노이즈 감소처럼 흉내 내지 않는 항목은 읽고 넘어가요.</p>
+      <p class="note">레시피를 불러오면 효과 탭의 입자, 비네팅, 클래리티와 조절 탭의 노출이 레시피에 맞춰 바뀌어요. 할레이션, 확산, 빛샘은 카메라에 없는 필름 효과라서 그대로 두니, 필요 없으면 효과 탭에서 꺼 주세요. 샤프니스, 노이즈 감소처럼 흉내 내지 않는 항목은 읽고 넘어가요. 하이라이트 보정과 섀도 보정은 읽어서 위의 칸에 넣어요.</p>
     </div>
 
     <div class="tabpanel" role="tabpanel" id="pane-learn" aria-labelledby="tab-learn" hidden>
@@ -824,13 +847,28 @@ body.typing .bsheet{top:calc(10px + clamp(120px,22vh,340px) + 8px)}
         <div><h3>시네마와 컴팩트 필름은 분광 물리 시뮬레이션이에요</h3>
           <p>시네마 7종과 컴팩트 3종, 그리고 네거티브의 Vericolor III와 Pro 160S, 크로스 프로세스의 Aerochrome 적외선은 RawTherapee 모음처럼 미리 만들어진 Hald이 아니라, 필름 데이터시트의 분광 감도와 농도 곡선으로부터 빛이 유제에 반응하는 과정을 계산해 만든 거예요. 네거티브 필름이 빛을 받아 상을 만들고(1단계), 그 네거티브를 인화지에 비춰 최종 색이 되는(2단계) 과정을 그대로 흉내 내요. 그래서 같은 네거티브라도 어떤 인화지에 인화하느냐에 따라 색이 달라져요.</p>
           <p>계산에는 <a href="https://github.com/JanLohse/spectral_film_lut" target="_blank" rel="noopener">spectral_film_lut</a>(제작 Jan Lohse, MIT 라이선스)을 썼어요. 이 앱은 그 코드로 입력 sRGB 색마다 나올 색을 계산해 64×64×64 Hald로 구웠어요. 시네마는 Vision3 250D와 500T, Eterna 500을 극장 인화지(Kodak 2383, Fuji 3513DI)에 인화한 것, Gold 200과 C200을 사진 인화지에 인화한 것, 슬라이드 Ektachrome 100D, 흑백 영화용 Double-X 5222예요. 컴팩트는 즉석 카메라용 Instax, 항공 측량용 Aerocolor, 어두운 곳용 Natura 1600이에요. 네거티브에는 1980년대 인물용 Vericolor III와 후지 Pro 160S를, 크로스 프로세스에는 적외선 필름 Aerochrome을 더했어요. 적외선 필름은 실제로는 적외선 반사를 담지만, 이 앱은 일반 sRGB 사진을 넣어 초현실적인 색 변환으로만 흉내 내요.</p>
+          <p>v1.2에서는 같은 도구(0.18.14 버전)로 14종을 더 만들었어요. 시네마에는 Vision3 50D와 200T, EXR 100T와 200T, Eterna 500T, 1970년대의 Eastman 5247을, 네거티브에는 Ultramax 400, Superia X-TRA 400, Reala 100을 더했어요. 이름 끝에 인화본이 붙은 5종(Portra 400, Ektar 100, Gold 200, Pro 400H, Tri-X 400)은 이미 있던 필름을 네거티브와 인화지 두 단계로 다시 계산한 것이에요. 같은 필름 이름의 다른 LUT과는 만든 방법이 달라서 색도 달라요. 어느 쪽이 실제 필름에 더 가까운지는 이 앱이 확인하지 못했어요. 필름과 인화지의 짝은 도구에 들어 있는 것 가운데 고른 것이고, 모두 <a href="luts/ATTRIBUTION.txt" target="_blank" rel="noopener">ATTRIBUTION.txt</a>에 적어 두었어요.</p>
           <p class="small">데이터시트 기반 근사라서 실제 필름과 똑같지는 않아요. 특히 층간 상호작용처럼 공개되지 않은 특성은 단순하게 가정했어요. 텅스텐 필름인 500T는 장면 색온도를 낮게 잡아 야간 느낌의 청록 색조가 나도록 만들었어요.</p></div>
         <div><h3>카메라 레시피를 흉내 내는 방법</h3>
           <p>리코 GR의 레시피는 기본 이미지 하나와 채도, 색상, 하이/로우 키, 대비 같은 -4~+4 칸의 값, 그리고 화이트 밸런스와 그 보정값으로 이루어져요. 이 앱은 기본 이미지마다 공식 설명과 리뷰에서 모은 인상(대비, 채도, 색이 기우는 방향)을 Oklab 엔진 값으로 정해 두고, 칸의 값을 그 위에 더해 색 대응표를 만들어요. 카메라 안의 실제 색 처리 데이터를 쓰지 않아서 같은 레시피라도 카메라로 찍은 사진과 똑같지는 않아요.</p>
           <p>카메라 화면의 칸 값은 기본 이미지마다 처음 놓이는 자리가 달라요. 예를 들어 포지티브 필름은 대비 +3, 네거티브 필름은 키 +1에서 시작한다고 알려져 있어요. 그래서 레시피 글에 적히지 않은 칸은 0이 아니라 그 자리로 채워요.</p>
           <p>화이트 밸런스는 카메라가 가정한 빛의 색을 중립(무채색)으로 만드는 계산이에요. 이 앱은 사진이 약 5200K 햇빛 아래에서 중립으로 맞춰졌다고 가정하고, 레시피가 가정하는 빛과의 차이만큼 색을 옮겨요. 두 빛의 흰색은 플랑크 궤적 근사식(Kang 외, 2002)으로 구하고, 색을 옮기는 계산은 브래드퍼드 색순응 행렬로 해요. 실제 햇빛은 흑체가 아니라서 색좌표가 플랑크 궤적보다 아주 조금 초록 쪽에 있지만, 그 차이는 회색에서 눈으로 거의 구별되지 않을 만큼 작아서 무시했어요. 카메라를 실제 빛보다 낮은 색온도로 맞추면 파란빛을 더해서 사진이 푸르러지고, 높게 맞추면 따뜻해져요.</p>
           <p>흑백 기본 이미지의 필터 효과는 카메라에 1~4 번호로만 나와요. 이 앱은 GR 사용자가 잰 채널 비율을 따라 1을 청록 쪽 필터처럼, 4를 파란빛과 초록빛을 아예 빼는 디지털 혼합으로 계산하고, 2와 3은 노랑과 빨강 필터로 추측했어요. 4는 실제 유리 필터로는 만들 수 없을 만큼 강해요. 레시피에 색 이름이 적혀 있으면 그 색의 실제 필터처럼 제 색 빛은 잘 통과시키고 보색 빛은 막아서, 빨강 필터를 쓰면 파란 하늘이 어두워져요.</p>
-          <p class="small">설정의 뜻과 방향은 리코 GR 공식 블로그와 펜탁스 커스텀 이미지 공식 설명을 먼저 따랐고, 공식 설명이 없는 부분은 RicohCookBook 같은 사용자 정리와 리뷰를 참고했어요. 셰이딩과 대비(섀도)의 방향, 필터 효과 2와 3의 색, 화이트 밸런스 보정 한 칸의 크기, 프리셋의 색온도는 공개된 값이 없어 추측으로 정했어요. 레시피 분류의 예시 7개는 이 앱이 직접 정한 값이에요. RICOH와 GR은 해당 회사의 상표이고, 이 앱은 그 회사와 관계가 없고 보증을 받지 않았어요.</p></div>
+          <p class="small">설정의 뜻과 방향은 리코 GR 공식 블로그와 펜탁스 커스텀 이미지 공식 설명을 먼저 따랐고, 공식 설명이 없는 부분은 RicohCookBook 같은 사용자 정리와 리뷰를 참고했어요. 셰이딩과 대비(섀도)의 방향, 필터 효과 2와 3의 색, 화이트 밸런스 보정 한 칸의 크기, 프리셋의 색온도는 공개된 값이 없어 추측으로 정했어요. 내 레시피 분류에 들어 있는 예시 7개는 이 앱이 직접 정한 값이에요. RICOH와 GR은 해당 회사의 상표이고, 이 앱은 그 회사와 관계가 없고 보증을 받지 않았어요.</p></div>
+        <div><h3>하이라이트 보정과 섀도 보정을 흉내 내는 방법</h3>
+          <p>GR III의 하이라이트 보정과 섀도 보정은 사진을 찍는 순간에 작동하는 기능이에요. 설명서에는 밝은 부분과 어두운 부분이 잘 보이도록 계조를 넓힌다고만 적혀 있고, 얼마나 바꾸는지는 공개되어 있지 않아요.</p>
+          <p>하이라이트 보정은 한 사용자의 측정과 같은 기능을 가진 펜탁스 카메라에 대한 설명에 따르면, 센서 신호를 한 단계쯤 낮게 읽은 뒤 계조 곡선으로 중간 밝기를 되돌려서 밝은 부분이 하얗게 날아가기까지의 여유를 늘린다고 해요. 이미 찍힌 사진에는 날아간 부분의 정보가 남아 있지 않아서 이 여유는 되살릴 수 없어요. 그래서 이 앱은 밝은 중간 톤이 조금 완만해지는 인상만 넣어요. 켬은 대비(하이라이트) 0.4칸쯤이고 자동은 그 절반이에요.</p>
+          <p>섀도 보정은 펜탁스 카메라의 리뷰에서 어두운 부분과 중간 톤을 밝히고 밝은 부분은 거의 건드리지 않는다고 설명해요. 이 앱은 어두운 부분을 들어 올리는 양을 강은 대비(섀도) 한 칸, 중은 0.6칸쯤, 약은 0.3칸쯤으로 잡았어요. 자동은 카메라가 장면을 보고 정하는 값이라 가장 약하게(0.2칸쯤) 두었어요. 섀도 보정은 늘 밝히는 쪽이라서 대비(섀도)의 방향 설정을 뒤집어도 바뀌지 않아요.</p>
+          <p class="small">이 숫자들은 근거가 되는 측정값이 없어서 일부러 작게 잡은 추측이에요. 두 기능이 노출과 노이즈에 주는 영향은 흉내 내지 않아요.</p></div>
+        <div><h3>GR III 레시피와 GR II 레시피의 출처</h3>
+          <p>GR III 레시피 22개는 Luke Taylor가 자신의 사이트(www.lukeptaylor.com/ricoh-film-recipes)에 공개한 GR III와 GR IIIx용 레시피예요. 그가 직접 만든 것만 넣었고, 다른 사람의 레시피를 고쳐서 소개한 2개는 넣지 않았어요. 가져온 것은 레시피 이름과 설정 값이고, 글과 예시 사진은 가져오지 않았어요. 레시피 탭에서 그 레시피를 고르면 출처 주소와 원래 설정을 볼 수 있어요. 설정 값은 글쓴이의 것이지만 색은 이 앱의 엔진이 그 값으로 계산한 근사라서, 카메라로 찍은 사진과 똑같지 않아요.</p>
+          <p>옮기면서 정한 것도 있어요. 노출 보정이 범위로 적힌 레시피는 가운데 값을 썼어요. 블리치 바이패스의 토닝이 세기 없이 색 이름(Red)으로만 적힌 레시피는 세기를 2로 두었고, White는 물들이지 않는 것으로 읽었어요(둘 다 추측). 크로스 프로세스 레시피의 토닝 Magenta는 컬러 톤 자홍으로 읽었어요. CTE 화이트 밸런스는 자동과 같게 계산해요. 샤프니스, 노이즈 감소, ISO, 주변 광량 보정은 흉내 내지 않아요.</p>
+          <p>GR II 레시피 20개는 Camset이 웹(camset-app.com/ricoh-film-recipes-GR2)에 공개한 GR과 GR II용 레시피예요. 그 목록의 28개 가운데 8개는 설정 값이 Camset 앱 안에서만 보인다고 되어 있어서 넣지 않았고, 값을 지어내지도 않았어요. GR II는 채도와 대비를 1~9 눈금으로, 비네팅을 끔, 약, 중, 강으로 정하는 카메라라서 이 앱의 -4~+4 칸으로 값을 옮겨야 했어요. 5를 그 효과의 처음 값으로 보고, 채도는 한 단계를 한 칸으로, 대비는 한 단계를 반 칸으로 옮겼어요. 두 카메라의 한 단계가 같은 크기라는 근거는 찾지 못해서 이 변환은 모두 추정이에요. 포지티브 필름 효과에는 이 앱의 포지티브 필름풍 바탕을 그대로 썼는데, GR II와 GR III의 포지티브 필름은 색이 서로 다르다는 사용자 평이 있어요.</p>
+          <p>Camset 페이지에는 크로스 프로세스와 블리치 바이패스의 색조, 흑백의 토닝 색, 고대비 흑백의 대비 칸이 나오지 않아요. 이 칸이 필요한 네 레시피(Golden Age, Retro Warmth, B&amp;W Silde, B&amp;W Film)는 추정으로 채웠고, 레시피 탭의 출처 상자에 어떤 값을 추정했는지 적어 두었어요. 화이트 밸런스의 Multi-P auto는 자동으로 계산하고, Incand 2는 3050K로 잡았어요(추정).</p></div>
+        <div><h3>색 보정풍 룩과 분위기 룩</h3>
+          <p>색 보정풍 27개는 캐논이 공개한 LUT Library의 분류별 설명과 예시 사진을 보고, 비슷한 방향의 룩을 이 앱의 Oklab 엔진 값으로 새로 만든 것이에요. 캐논의 LUT 파일, 사진, 글은 하나도 들어 있지 않고, 캐논 카메라나 캐논의 LUT과 같은 색이 나오는 것도 아니에요. 그래서 이름 끝에 풍을 붙였어요. 데이 포 나이트풍 두 가지처럼 몇몇은 휴대폰 사진의 어두운 부분이 뭉개지지 않도록 일부러 덜 어둡게 만들었어요.</p>
+          <p>오리지널에 더한 분위기 룩 6개(가을 교토, 오월의 유럽, 제주 산책, 프로방스 오후, 맑은 날 나들이, 번지는 편지)는 이 앱이 직접 정한 값이에요. 그 장소의 실제 색을 잰 것이 아니라 그런 분위기를 떠올리며 고른 값이에요.</p>
+          <p class="small">RICOH, GR, Canon, Kodak, Fujifilm을 비롯한 회사와 제품의 이름은 각 회사의 상표예요. 이 앱은 그 회사들, 그리고 Luke Taylor, Camset과 관계가 없고 보증이나 승인을 받지 않았어요.</p></div>
         <div><h3>오리지널 룩과 색 계산</h3>
           <p class="small">오리지널 룩은 이 앱이 직접 정한 값으로 계산한 LUT이에요. 채도와 색상 계산에는 Björn Ottosson이 공개한 Oklab 색 공간을 썼어요. 선명한 포지티브, 클래식 크롬풍, 클래식 네거풍은 리코나 후지 같은 카메라가 안에서 만드는 디지털 색감의 느낌만 이 엔진으로 근사한 것이고, 그 회사들의 공식 색 설정을 가져온 게 아니에요. 직접 만든 룩과 가져온 LUT은 이 기기 안에서만 처리하고 어디에도 올리지 않아요.</p></div>
       </div>
@@ -3437,6 +3475,7 @@ function syncRecipeControls() {
   $('#rcFilter').value = rc.filter; $('#rcToneColor').value = rc.toneColor || '';
   for (const [name, v] of [['rcGrain', rc.grain], ['rcGrainSize', rc.grainSize], ['rcCross', rc.cross]]) { const e = $(`input[name="${name}"][value="${v}"]`); if (e) e.checked = true; }
   $('#rcWb').value = rc.wb; $('#rcKelvin').value = rc.kelvin; $('#rcUseEv').checked = rc.useEv !== false;
+  $('#rcHlc').value = RC_HLC[rc.hlc] != null ? rc.hlc : 'off'; $('#rcShc').value = RC_SHC[rc.shc] != null ? rc.shc : 'off';
   updateRecipePanel();
 }
 function updateRecipePanel() {
@@ -3454,13 +3493,32 @@ function updateRecipePanel() {
   show('sat', !mono); show('hue', !mono); show('hdr', rc.base === 'hdr'); show('toning', !!B.tone && rc.toneColor !== 'bw');
   $('#rcWbNote').textContent = RC_WB_NOTE[rc.wb] || '';
   const l = looks.get(state.lookId), hasDraft = looks.has('r-draft');
+  updateRecipeSource(l);
   const keep = "남기려면 먼저 '레시피 편집 중' 룩을 골라 내 레시피로 저장하세요.";
   $('#rcStatus').textContent = l && l.id === 'r-draft' ? "바꾼 값은 '레시피 편집 중' 룩에 바로 반영돼요."
     : (l && l.recipe ? `${josa(l.name, '을', '를')} 불러왔어요. ` : '지금 고른 룩은 레시피가 아니에요. ')
       + (hasDraft ? `값을 바꾸거나 글을 읽어 오면 지금 있는 '레시피 편집 중' 룩을 덮어써요. ${keep}` : "값을 바꾸거나 글을 읽어 오면 '레시피 편집 중' 룩이 생겨요.");
 }
+// 출처가 있는 레시피를 골랐을 때: 누가 만든 레시피인지, 어느 페이지에 있는지, 원래 설정이 무엇이었는지 보여 줌.
+// 앱은 인터넷에 나가지 않으므로 주소는 누르는 링크가 아니라 글로 적음
+const RC_SRC_NOTE = {
+  gr3: '설정 값은 글쓴이가 공개한 그대로예요. 색은 이 앱의 엔진으로 흉내 낸 근사라서 카메라로 찍은 사진과 똑같지 않아요. 노출 보정이 범위로 적힌 레시피는 가운데 값을 넣었고, 샤프니스와 노이즈 감소, ISO는 흉내 내지 않아요.',
+  gr2: 'GR II의 1~9 눈금을 이 앱의 -4~+4 칸으로 옮긴 추정값이에요. 5를 처음 값으로 보고 채도는 한 단계를 한 칸으로, 대비는 한 단계를 반 칸으로 옮겼어요. 그래서 +2.5 같은 반 칸이 있고, 그 슬라이더를 움직이면 정수로 바뀌어요. 색은 이 앱의 근사라서 카메라와 똑같지 않고, 샤프니스는 흉내 내지 않아요.'
+};
+function updateRecipeSource(l) {
+  const box = $('#rcSrcBox'), on = !!(l && l.recipe && l.src && l.src.name);
+  box.hidden = !on; if (!on) return;
+  $('#rcSrcName').textContent = `출처: ${l.src.name}`;
+  $('#rcSrcUrl').textContent = l.src.url || '';
+  $('#rcSrcNote').textContent = [RC_SRC_NOTE[l.cat] || '', l.note || ''].filter(Boolean).join(' ');
+  const multi = /\n/.test(l.orig || ''), line = $('#rcSrcOrigLine'), more = $('#rcSrcOrigBox');
+  line.hidden = !l.orig || multi; more.hidden = !l.orig || !multi;
+  line.textContent = l.orig && !multi ? `출처에 적힌 원래 설정: ${l.orig}` : '';
+  $('#rcSrcOrig').textContent = multi ? l.orig : '';
+}
 // 레시피 값이 바뀌면 '레시피 편집 중' 룩을 만들거나 고침. opt.fx가 false면 효과 탭은 건드리지 않음
 function onRecipeChange(key, opt = {}) {
+  if (key === 'shading' || key === 'base') delete rc.shadeAbs;   // 셰이딩을 직접 고치면 GR II에서 옮긴 값이 아니므로 방향 설정을 다시 따름
   store.set('recipe', rc);
   const first = state.lookId !== 'r-draft';
   if (first && !opt.noSnapshot) rcSnapshot('레시피 편집을 시작하기 전');
@@ -3567,6 +3625,8 @@ function bindRecipeUI() {
   $('#rcWb').addEventListener('change', e => { rc.wb = e.target.value; onRecipeChange('wb'); });
   $('#rcKelvin').addEventListener('change', e => { const v = Math.round(clamp(+e.target.value || 5200, 2500, 10000) / 100) * 100; rc.kelvin = v; e.target.value = v; onRecipeChange('wb'); });
   $('#rcUseEv').addEventListener('change', e => { rc.useEv = e.target.checked; onRecipeChange('useEv'); });
+  $('#rcHlc').addEventListener('change', e => { rc.hlc = e.target.value; onRecipeChange('hlc'); });
+  $('#rcShc').addEventListener('change', e => { rc.shc = e.target.value; onRecipeChange('shc'); });
   for (const [id, key] of [['#rcShadingFlip', 'shadingFlip'], ['#rcShadowFlip', 'shadowFlip']]) {
     $(id).checked = !!RC_OPT[key];
     $(id).addEventListener('change', e => { RC_OPT[key] = e.target.checked; store.set('rcOpt', { shadingFlip: RC_OPT.shadingFlip, shadowFlip: RC_OPT.shadowFlip }); rebuildRecipeLooks(key); });
