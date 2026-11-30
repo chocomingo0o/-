@@ -262,7 +262,10 @@ async function camStart() {
   } catch (e) {
     console.warn('camera', e && e.name);
     if (stream) stream.getTracks().forEach(t => t.stop());
-    if (gen === camGen) { cam.err = camErrOf(e); cam.starting = false; }
+    let err = camErrOf(e);
+    // 권한이 막혀 있는데도 다른 이름의 오류를 내는 브라우저가 있어서, 까닭을 모르겠으면 권한 상태를 한 번 더 물어봄
+    if (err === 'failed') { try { if ((await navigator.permissions.query({ name: 'camera' })).state === 'denied') err = 'denied'; } catch { /* 권한 상태를 알려 주지 않는 브라우저 */ } }
+    if (gen === camGen) { cam.err = err; cam.starting = false; }
   }
   if (gen === camGen) camUiSync();
 }
@@ -525,7 +528,9 @@ async function camRecStart() {
     camDraw(performance.now());                       // 캔버스를 녹화 크기로 바꾸고 첫 장면을 그려 둠
     cs = glCanvas.captureStream(30);
     const stream = new MediaStream([...cs.getVideoTracks(), ...(mic ? mic.getAudioTracks() : [])]);
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(camRecSize.w * camRecSize.h * 30 * 0.16), audioBitsPerSecond: 128000 });
+    // MP4는 키 프레임에서만 조각을 끊어 내보내므로 1초마다 키 프레임을 넣게 함(휴대폰 카메라의 보통 값). 그래야 조각이 1초마다 나와 메모리에 쌓이지 않음.
+    // 이 항목을 모르는 브라우저는 무시하고 제 간격대로 내보냄
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(camRecSize.w * camRecSize.h * 30 * 0.16), audioBitsPerSecond: 128000, videoKeyFrameIntervalDuration: 1000 });
     const R = { rec, sink, mic, cs, name, base, chunks: [], t0: performance.now(), timer: 0, fail: '', why: '', stopping: false, finished: false, finish: null, done: null };
     R.done = new Promise(res => { R.finish = res; });
     rec.ondataavailable = e => {

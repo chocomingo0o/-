@@ -906,7 +906,7 @@ if (want('video')) {
     const calls = await page.evaluate(id => window.__calls.filter(c => c[1] === id).map(c => c[0]), f.id);
     must(calls[0] === 'open' && calls.at(-1) === 'close' && calls.slice(1, -1).every(c => c === 'write'), '브리지를 부른 순서: ' + calls.join(' '));
     must(rec.opt.videoBitsPerSecond === Math.round(1280 * 720 * 30 * 0.16) && rec.opt.audioBitsPerSecond === 128000, '녹화 설정: ' + JSON.stringify(rec.opt));
-    must(rec.tracks.join() === 'video,audio', '녹화한 트랙: ' + rec.tracks.join());
+    must([...rec.tracks].sort().join() === 'audio,video', '녹화한 트랙: ' + rec.tracks.join());
     const gum1 = (await page.evaluate(() => window.__gum)).filter(c => c.audio);
     must(gum1.length === 1 && !gum1[0].video && gum1[0].audio.echoCancellation === false && gum1[0].audio.noiseSuppression === false && gum1[0].audio.autoGainControl === false, '마이크 요청이 달라요: ' + JSON.stringify(gum1));
     const I = f.info;
@@ -983,6 +983,66 @@ if (want('video')) {
   if (firstFile) console.log('      ffprobe: ' + execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=format_name,size:stream=index,codec_type,codec_name,profile,width,height,pix_fmt,r_frame_rate,sample_rate,channels', '-of', 'compact', firstFile], { encoding: 'utf8' }).trim().split('\n').join('\n               '));
 }
 
+/* ---- 안드로이드 저장 창구(src/bridge.js의 Film36Sink)를 직접 불러 봄 ---- */
+if (want('sink')) {
+  const { ctx, page, errors } = await open({ mode: 'photo' });
+  await check('Film36Sink: 쓰기를 부른 차례대로 393216바이트 이하로 잘라 보내고 사이사이 쉬며, 닫으면 saved', async () => {
+    const r = await page.evaluate(async () => {
+      const rnd = n => { const u = new Uint8Array(n); for (let i = 0; i < n; i += 65536) crypto.getRandomValues(u.subarray(i, Math.min(n, i + 65536))); return u; };
+      const parts = [rnd(1000000), rnd(10), rnd(393216), rnd(393217), rnd(0), rnd(70000)];
+      // 쓰기 사이에 다른 일이 끼어들 틈을 주는지: 따로 도는 박자를 세어 브리지에 쓸 때마다 적어 둠
+      let tick = 0, on = true; const ch = new MessageChannel(); ch.port1.onmessage = () => { tick++; if (on) ch.port2.postMessage(0); }; ch.port2.postMessage(0);
+      const A = window.Film36Android, write0 = A.write, ticks = []; A.write = (id, b) => { ticks.push(tick); return write0(id, b); };
+      const sink = await window.Film36Sink.open('t.bin', 'application/octet-stream');
+      const done = [], ps = parts.map((p, i) => sink.write(new Blob([p])).then(() => done.push(i)));   // 기다리지 않고 한꺼번에 부름
+      const closed = await sink.close(); await Promise.all(ps); on = false; A.write = write0;
+      const f = window.__saved.at(-1), total = parts.reduce((n, p) => n + p.length, 0), want = new Uint8Array(total); let o = 0; for (const p of parts) { want.set(p, o); o += p.length; }
+      const got = new Uint8Array(total + 8); o = 0; for (const b of f.parts) { const bin = atob(b); for (let i = 0; i < bin.length; i++) got[o++] = bin.charCodeAt(i); }
+      let same = o === total; for (let i = 0; same && i < total; i++) if (got[i] !== want[i]) same = false;
+      const late = [await sink.write(new Blob(['x'])).then(() => 'ok', () => 'rejected'), await sink.close().then(() => 'ok', () => 'rejected')];
+      return { closed, same, done, raw: f.parts.map(b => atob(b).length), calls: window.__calls.filter(c => c[1] === f.id).map(c => c[0]).join(' '), name: f.name, mime: f.mime, ticks, late };
+    });
+    must(r.closed === 'saved' && r.name === 't.bin' && r.mime === 'application/octet-stream', `닫은 결과 ${r.closed}, ${r.name}, ${r.mime}`);
+    must(r.same, '받은 바이트가 쓴 차례와 달라요');
+    must(r.done.join() === '0,1,2,3,4,5', '쓰기가 끝난 차례: ' + r.done.join());
+    must(r.raw.join() === '393216,393216,213568,10,393216,393216,1,70000', '잘라 보낸 크기: ' + r.raw.join());
+    must(/^open( write){8} close$/.test(r.calls), '브리지를 부른 차례: ' + r.calls);
+    must(r.ticks.every((t, i) => i === 0 || t > r.ticks[i - 1]), '조각 사이에 쉬지 않았어요: ' + r.ticks.join());
+    must(r.late.join() === 'rejected,rejected', '닫은 뒤의 쓰기와 닫기를 거절하지 않았어요');
+    await clean(page, errors);
+    return `조각 ${r.raw.length}개`;
+  });
+  await check('Film36Sink: 쓰기가 실패하면 닫기가 거절되고 파일을 버림, 그만두기는 cancel을 쓰고 없으면 닫기만 함', async () => {
+    const r = await page.evaluate(async () => {
+      const A = window.Film36Android, S = window.Film36Sink, callsOf = id => window.__calls.filter(c => c[1] === id).map(c => c[0]).join(' '), lastId = () => window.__calls.filter(c => c[0] === 'open').at(-1)[1];
+      const n = window.__saved.length, out = {};
+      window.__failWrite = true;
+      let s = await S.open('a.mp4', 'video/mp4'); const id1 = lastId();
+      out.w1 = await s.write(new Blob([new Uint8Array(10)])).then(() => 'ok', () => 'rejected');
+      out.w2 = await s.write(new Blob([new Uint8Array(10)])).then(() => 'ok', () => 'rejected');
+      out.c1 = await s.close().then(v => v, () => 'rejected');
+      window.__failWrite = false; await new Promise(r => setTimeout(r, 20)); out.calls1 = callsOf(id1);
+      s = await S.open('b.mp4', 'video/mp4'); const id2 = lastId();
+      const big = s.write(new Blob([new Uint8Array(900000)])).then(() => 'ok', () => 'rejected'), ab = s.abort();
+      out.w3 = await big; await ab; out.calls2 = callsOf(id2);
+      out.w4 = await s.write(new Blob(['x'])).then(() => 'ok', () => 'rejected');
+      const cancel = A.cancel; A.cancel = undefined;   // 지우는 기능이 없는 옛 앱
+      s = await S.open('c.mp4', 'video/mp4'); const id3 = lastId(); await s.write(new Blob(['abc'])); await s.abort(); out.calls3 = callsOf(id3);
+      A.cancel = cancel;
+      const open0 = A.open; A.open = () => ''; out.open = await S.open('d.mp4', 'video/mp4').then(() => 'ok', () => 'rejected'); A.open = open0;
+      out.saved = window.__saved.slice(n).map(f => f.name).join();
+      return out;
+    });
+    must(r.w1 === 'rejected' && r.w2 === 'rejected' && r.c1 === 'rejected', `실패한 쓰기와 닫기: ${r.w1}, ${r.w2}, ${r.c1}`);
+    must(r.calls1 === 'open write cancel', '실패한 파일을 부른 차례: ' + r.calls1);
+    must(r.w3 === 'rejected' && /^open( write)* cancel$/.test(r.calls2) && r.w4 === 'rejected', `그만둔 파일: ${r.w3}, ${r.calls2}, ${r.w4}`);
+    must(r.calls3 === 'open write close' && r.saved === 'c.mp4', `cancel이 없는 앱: ${r.calls3}, 저장된 파일 ${r.saved}`);
+    must(r.open === 'rejected', '파일을 열지 못했는데 거절하지 않았어요');
+    await clean(page, errors);
+  });
+  await ctx.close();
+}
+
 /* ---- 브리지가 없는 브라우저: 모아 두었다가 한 번에 저장 ---- */
 if (want('nobridge')) {
   const { ctx, page, errors } = await open({ mode: 'camera', bridge: false, extra: { store: { cam: { kind: 'video' } } } });
@@ -1050,7 +1110,9 @@ if (want('robust')) {
 
 /* ---- 카메라 권한을 거절한 경우(권한을 자동으로 허락하지 않는 브라우저) ---- */
 if (want('denied')) {
-  const b2 = await chromium.launch({ args: ['--use-fake-device-for-media-stream', ...GL_ARGS] });
+  // 권한을 실제로 따지는 새 헤드리스 모드(크로미움 본체)로 띄움. 옛 헤드리스 셸은 권한 창이 없어 다른 오류(NotSupportedError)를 내는데,
+  // 그때도 앱은 권한 상태를 물어 같은 안내를 보여 주므로 본체가 없는 기기에서는 셸로 같은 시험을 함
+  const b2 = await chromium.launch({ channel: 'chromium', args: ['--use-fake-device-for-media-stream', ...GL_ARGS] }).catch(() => chromium.launch({ args: ['--use-fake-device-for-media-stream', ...GL_ARGS] }));
   {
     const { ctx, page, errors } = await open({ from: b2, permissions: [], bridge: false, dsf: 2 });
     await check('카메라 권한을 거절하면 까닭과 할 일을 알려 주고, 앱은 그대로 쓸 수 있음', async () => {
@@ -1112,8 +1174,16 @@ if (want('hw')) {
     const z = +(await page.getAttribute('#camDial', 'aria-valuenow'));
     must(z > 1.8 && z < 2.2, `84px 끌어서 2배가 되어야 하는데 ${z}`);
     await page.waitForFunction(z => { const c = window.__hw.calls.filter(c => 'zoom' in c); return c.length && Math.abs(c.at(-1).zoom - z) < 0.06; }, z, { timeout: 4000 });
-    const zc = (await calls()).filter(c => 'zoom' in c);
-    must(zc.length < 12, `줌 값을 ${zc.length}번이나 보냈어요(마지막 값만 보내야 함)`);
+    // 값이 한꺼번에 몰려오면(다이얼을 빨리 돌림) 기기에는 처음 값과 마지막 값만 보내야 함
+    await page.focus('#camDial'); await page.keyboard.press('Home');
+    await page.waitForFunction(() => { const c = window.__hw.calls.filter(c => 'zoom' in c); return c.length && c.at(-1).zoom === 1; }, null, { timeout: 4000 });
+    const z0 = (await calls()).filter(c => 'zoom' in c).length;
+    await page.evaluate(() => { const d = document.querySelector('#camDial'); for (let i = 0; i < 10; i++) d.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); });
+    must(+(await page.getAttribute('#camDial', 'aria-valuenow')) === 2, '화살표 열 번에 2배가 되지 않았어요');
+    await page.waitForFunction(() => window.__hw.calls.filter(c => 'zoom' in c).at(-1).zoom === 2, null, { timeout: 4000 });
+    await page.waitForTimeout(300);
+    const zc = (await calls()).filter(c => 'zoom' in c).slice(z0);
+    must(zc.length <= 2 && zc.at(-1).zoom === 2, `줌 값 열 개 가운데 ${zc.length}개를 보냈어요(마지막 값만 보내야 함): ${zc.map(c => c.zoom).join()}`);
     const g = await camGrab(page);
     must(lumaAt(g, g.film, ...UV('black')) < 70, '기기 줌이 있는데 화면까지 잘라 확대했어요');
     await page.click('#camTorch'); await waitCall('c.torch === true');
