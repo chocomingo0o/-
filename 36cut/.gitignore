@@ -1,0 +1,6 @@
+# 서명 키와 비밀번호는 저장소에 올리지 않는다
+android/keystore/
+# 내려받은 빌드 도구와 임시 작업 폴더
+android/.cache/
+android/work/
+android/test/target/

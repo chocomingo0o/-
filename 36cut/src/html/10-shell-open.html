@@ -1,0 +1,138 @@
+<div class="app" data-mode="photo" data-sheet="none" data-kind="photo" data-rec="0">
+  <header class="brand">
+    <h1>36컷 현상소</h1>
+    <p>고른 필름으로 찍고, 찍은 사진에 필름을 입혀요</p>
+  </header>
+  <input type="file" id="fileInput" accept="image/*" hidden>
+  <input type="file" id="lutInput" accept=".cube,.png,image/png" hidden>
+
+  <section class="stage" aria-label="뷰파인더와 사진 미리보기">
+    <div class="viewport" id="viewport">
+      <canvas id="view" role="img" aria-label="필름을 입힌 사진 미리보기"></canvas>
+      <div class="cam-host" id="camHost"></div>
+
+      <!-- 사진 모드에서 사진 위에 얹는 것 -->
+      <div class="vf vf-photo" id="vfPhoto">
+        <div class="badge" id="sampleBadge"><p><strong>예시 장면</strong> 직접 그린 노을과 24색 패치(표준 색상표의 근삿값)예요. 사진 열기를 누르거나 사진을 끌어다 놓으세요.</p><button type="button" class="badge-x" id="badgeClose" aria-label="예시 장면 안내 닫기"><span data-icon="close"></span></button></div>
+        <span class="hint" id="hint">사진을 누르고 있으면 원본이 보여요</span>
+        <div class="vcontrols">
+          <button class="vf-pill" id="btnSplit" type="button" aria-pressed="false">나눠 보기</button>
+          <button class="vf-pill" id="btnCompare" type="button" aria-pressed="false">원본 보기</button>
+        </div>
+      </div>
+
+      <!-- 카메라 모드에서 뷰파인더 위에 얹는 조작 -->
+      <div class="vf vf-cam" id="vfCam">
+        <div class="vf-touch" id="camTouch"></div>
+        <div class="cam-grid" id="camGrid" hidden aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="cam-focus" id="camFocus" hidden aria-hidden="true"></div>
+        <div class="cam-flash" id="camFlash" hidden aria-hidden="true"></div>
+
+        <div class="vf-top">
+          <button class="vf-btn" id="camTimer" type="button" aria-label="셀프타이머 끔"><span class="vf-ic" data-icon="timer"></span><span class="vf-num" id="camTimerNum" aria-hidden="true"></span></button>
+          <button class="vf-btn vf-txt" id="camAspect" type="button" aria-label="화면 비율 3:4">3:4</button>
+          <button class="vf-btn vf-txt" id="camQuality" type="button" aria-label="동영상 해상도 최대" hidden>최대</button>
+        </div>
+        <div class="vf-right">
+          <button class="vf-btn vf-keep" id="camTexture" type="button" aria-pressed="true" aria-label="필름 질감"><span class="vf-ic" data-icon="sparkles"></span></button>
+          <button class="vf-btn" id="camHold" type="button" aria-pressed="false" aria-label="누르고 있는 동안 원본 보기"><span class="vf-ic" data-icon="eye"></span></button>
+        </div>
+        <div class="cam-rec" id="camRec" role="timer" aria-label="녹화 시간" hidden><i aria-hidden="true"></i><span id="camRecTime">00:00</span></div>
+        <div class="cam-raw" id="camRawTag" hidden aria-hidden="true">원본</div>
+
+        <div class="vf-bl">
+          <button class="vf-btn" id="camLock" type="button" aria-pressed="false" aria-label="노출, 초점, 화이트 밸런스 고정" hidden><span class="vf-ic" data-icon="lockOpen"></span></button>
+          <button class="vf-btn" id="camEvBtn" type="button" aria-pressed="false" aria-label="다이얼을 노출 보정으로 바꾸기"><span class="vf-ic" data-icon="sun"></span><i class="vf-dot" aria-hidden="true"></i></button>
+        </div>
+        <div class="vf-br">
+          <button class="vf-btn" id="camTorch" type="button" aria-pressed="false" aria-label="손전등" hidden><span class="vf-ic" data-icon="torch"></span></button>
+          <button class="vf-btn" id="camFlip" type="button" aria-label="앞뒤 카메라 바꾸기" hidden><span class="vf-ic" data-icon="flip"></span></button>
+        </div>
+        <div class="cam-dial" id="camDial" role="slider" tabindex="0" aria-label="줌" aria-orientation="horizontal" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1" aria-valuetext="1배">
+          <div class="dial-val" id="camDialVal" aria-hidden="true">1×</div>
+          <div class="dial-win" aria-hidden="true"><div class="dial-scale" id="camDialScale"></div><i class="dial-needle"></i></div>
+        </div>
+
+        <div class="cam-count" id="camCountdown" hidden aria-hidden="true"></div>
+        <div class="cam-msg" id="camMsg" hidden>
+          <p id="camMsgText" role="status"></p>
+          <div class="row">
+            <button class="btn primary" id="camStartBtn" type="button">카메라 켜기</button>
+            <button class="btn on-dark" id="camOpenInstead" type="button">사진 열기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="edge" aria-hidden="true">
+      <span id="edgeFrame">▸ 1A</span>
+      <span class="grow" id="edgeName">PORTRA 400</span>
+      <span>36컷 현상소</span>
+    </div>
+  </section>
+
+  <div class="lower">
+    <section class="filmbar" aria-label="필름 고르기">
+      <div class="film-now">
+        <p class="film-now-text"><strong id="filmNowName"></strong><span id="filmNowDesc"></span></p>
+        <button class="link-btn" id="btnAllFilms" type="button" aria-haspopup="dialog" aria-controls="filmSheet">필름 전체<span data-icon="chevron"></span></button>
+      </div>
+      <div class="strip-card">
+        <div class="strip" id="strip" role="group" aria-label="필름 띠. 즐겨찾기가 앞에 와요"></div>
+      </div>
+    </section>
+
+    <nav class="dock" aria-label="촬영과 저장">
+      <div class="dock-side">
+        <button class="dock-btn" id="btnAlbum" type="button" aria-label="현상소. 찍은 사진과 연 사진을 손봐요"><span class="dock-ic" id="albumIcon" data-icon="album"></span><canvas class="dock-thumb" id="albumThumb" width="96" height="96" hidden></canvas><span class="dock-cap">현상소</span></button>
+        <button class="dock-btn" id="btnToCamera" type="button" aria-label="촬영. 카메라로 돌아가요"><span class="dock-ic" data-icon="camera"></span><span class="dock-cap">촬영</span></button>
+      </div>
+      <div class="dock-main">
+        <div class="shutter-pill" id="shutterPill" role="group" aria-label="사진과 동영상 고르기와 셔터">
+          <button class="kind-btn" id="btnKindPhoto" type="button" aria-pressed="true" aria-label="사진 찍기"><span data-icon="camera"></span></button>
+          <button class="shutter" id="btnShutter" type="button" aria-label="셔터"><span class="shutter-count" id="shutterCount" aria-hidden="true">36</span><i class="shutter-dot" aria-hidden="true"></i></button>
+          <button class="kind-btn" id="btnKindVideo" type="button" aria-pressed="false" aria-label="동영상 찍기"><span data-icon="video"></span></button>
+        </div>
+        <div class="photo-actions">
+          <button class="btn big" id="btnOpen" type="button">사진 열기</button>
+          <button class="btn big primary" id="btnSave" type="button">저장</button>
+        </div>
+      </div>
+      <div class="dock-side end">
+        <button class="dock-btn" id="btnPanel" type="button" aria-label="조절과 설정" aria-haspopup="dialog" aria-controls="panel"><span class="dock-ic" data-icon="sliders"></span><span class="dock-cap">조절</span></button>
+      </div>
+    </nav>
+  </div>
+
+  <section class="bsheet film-sheet" id="filmSheet" aria-labelledby="filmsTitle">
+    <div class="sheet-head" data-sheet-drag>
+      <i class="grab" aria-hidden="true"></i>
+      <h2 id="filmsTitle">필름 전체</h2>
+      <button class="btn small ghost" id="btnLutImport" type="button">LUT 가져오기</button>
+      <button class="icon-btn" id="btnFilmsClose" type="button" aria-label="필름 전체 닫기"><span data-icon="close"></span></button>
+    </div>
+    <button type="button" class="film-note" id="filmNote" aria-label="지금 적용된 필름으로 이동"></button>
+    <div class="cats" id="cats" role="group" aria-label="필름 종류"></div>
+    <div class="sheet-body" id="filmsBody">
+      <div class="films" id="films"></div>
+      <p class="note" id="filmsEmpty" hidden></p>
+      <p class="note warn" id="loadState" role="status"></p>
+    </div>
+  </section>
+
+  <aside class="panel bsheet" id="panel" aria-labelledby="panelTitle">
+    <div class="sheet-head" data-sheet-drag>
+      <i class="grab" aria-hidden="true"></i>
+      <h2 id="panelTitle">조절과 설정</h2>
+      <button class="icon-btn" id="btnPanelClose" type="button" aria-label="조절과 설정 닫기"><span data-icon="close"></span></button>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="조절 항목">
+      <button class="tab" role="tab" id="tab-adjust" aria-controls="pane-adjust" aria-selected="true" type="button">조절</button>
+      <button class="tab" role="tab" id="tab-effects" aria-controls="pane-effects" aria-selected="false" type="button" tabindex="-1">효과</button>
+      <button class="tab" role="tab" id="tab-finish" aria-controls="pane-finish" aria-selected="false" type="button" tabindex="-1">마감</button>
+      <button class="tab" role="tab" id="tab-camera" aria-controls="pane-camera" aria-selected="false" type="button" tabindex="-1">카메라</button>
+      <button class="tab" role="tab" id="tab-look" aria-controls="pane-look" aria-selected="false" type="button" tabindex="-1">룩 만들기</button>
+      <button class="tab" role="tab" id="tab-recipe" aria-controls="pane-recipe" aria-selected="false" type="button" tabindex="-1">레시피</button>
+      <button class="tab" role="tab" id="tab-learn" aria-controls="pane-learn" aria-selected="false" type="button" tabindex="-1">원리</button>
+    </nav>
+    <div class="sheet-body panel-body" id="panelBody">
+

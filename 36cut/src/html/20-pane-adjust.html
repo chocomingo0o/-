@@ -1,0 +1,11 @@
+    <div class="tabpanel" role="tabpanel" id="pane-adjust" aria-labelledby="tab-adjust">
+      <div id="ctlAdjust" class="tabpanel"></div>
+      <div class="chart">
+        <div class="sec-title"><h2>중립 회색 응답</h2><span class="note" id="chartLook"></span></div>
+        <canvas id="chart" width="640" height="320" role="img" aria-label="회색을 넣었을 때 나오는 빨강, 초록, 파랑 값을 그린 곡선"></canvas>
+        <div class="legend"><span><i style="background:var(--ch-r)"></i>빨강</span><span><i style="background:var(--ch-g)"></i>초록</span><span><i style="background:var(--ch-b)"></i>파랑</span><span><i style="background:var(--muted);height:1px"></i>변화 없음</span></div>
+        <p class="note">가로축은 들어온 회색의 밝기(0~255), 세로축은 필름 색을 입힌 뒤의 값이에요. 세 선이 갈라지면 회색에 색이 끼고, 선이 S자로 휘면 대비가 바뀐 거예요.</p>
+      </div>
+      <div class="row"><button class="btn small ghost" type="button" data-reset="adjust">조절 기본값으로</button></div>
+    </div>
+

@@ -1,0 +1,43 @@
+/* 아래에서 올라오는 시트(필름 전체, 조절과 설정), 파일 저장 창, 알림 */
+.bsheet{position:absolute;z-index:20;left:0;right:0;bottom:0;top:calc(10px + var(--stage-compact) + 8px);display:flex;flex-direction:column;min-height:0;background:var(--bg);border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:var(--shadow-sheet);
+  transform:translateY(104%);visibility:hidden;transition:transform .28s var(--ease),visibility 0s .28s}
+body.typing .bsheet{top:calc(10px + clamp(120px,22vh,340px) + 8px)}
+.app[data-sheet="films"] #filmSheet,.app[data-sheet="panel"] #panel{transform:none;visibility:visible;transition:transform .28s var(--ease),visibility 0s}
+.sheet-head{position:relative;flex:none;display:flex;align-items:center;gap:6px;min-height:58px;padding:12px 8px 2px 18px;touch-action:none}
+.sheet-head h2{flex:1;min-width:0;font-size:16px;font-weight:700}
+.grab{position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line-strong)}
+.sheet-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 28px;scrollbar-width:thin}
+.film-sheet .sheet-body{display:flex;flex-direction:column;gap:14px;padding-top:12px}
+
+/* 넓은 화면: 조절 패널은 늘 보이는 오른쪽 기둥, 필름 전체는 그 위를 덮는 시트 */
+@media (min-width:900px) and (min-height:500px){
+  .bsheet{position:relative;top:auto;left:auto;right:auto;bottom:auto;grid-column:2;grid-row:1/-1;border-radius:var(--r-card);box-shadow:none;border:1px solid var(--line);background:var(--bg);overflow:hidden}
+  .panel{transform:none;visibility:visible;transition:none}
+  .panel .sheet-head{display:none}
+  .panel .tabs{padding-top:4px}
+  .panel .tab{flex:1 0 auto;padding-inline:8px}   /* 420px 기둥에 일곱 탭이 한 줄로 다 보이게 */
+  .film-sheet{z-index:21;transform:translateY(18px);opacity:0;transition:transform .22s var(--ease),opacity .18s,visibility 0s .22s}
+  .app[data-sheet="films"] #filmSheet{opacity:1;transition:transform .22s var(--ease),opacity .18s,visibility 0s}
+  .grab{display:none}
+  .sheet-head{touch-action:auto;padding-top:6px}
+  .sheet-body{padding-inline:18px}
+}
+/* 가로 휴대폰: 시트가 오른쪽 기둥을 덮는다 */
+@media (max-height:499.98px) and (min-width:560px){
+  .bsheet{position:relative;top:auto;left:auto;right:auto;bottom:auto;grid-column:2;grid-row:1;border-radius:var(--r-card);box-shadow:none;border:1px solid var(--line);transform:translateY(18px);opacity:0;transition:transform .22s var(--ease),opacity .18s,visibility 0s .22s}
+  .app[data-sheet="films"] #filmSheet,.app[data-sheet="panel"] #panel{opacity:1;transition:transform .22s var(--ease),opacity .18s,visibility 0s}
+  .grab{display:none}
+  .sheet-head{min-height:48px;padding-top:2px;touch-action:auto}
+  .films{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+}
+
+/* 파일 저장 창 */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:60;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet-card{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:560px;width:100%;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.sheet-card h2{font-size:17px}
+.sheet-card img{max-width:100%;border-radius:8px;background:var(--view)}
+.sheet-card textarea{width:100%;min-height:160px;background:var(--surface);color:var(--fg);border:1px solid var(--line-strong);border-radius:10px;font-family:var(--font-mono);font-size:11px;padding:8px}
+.sheet-card .row{justify-content:flex-end}
+
+/* 알림: 뷰파인더 아래쪽에 겹쳐 띄워서 셔터와 필름 띠를 가리지 않는다(위치는 toast()가 잡음) */
+.toast{position:fixed;left:50%;top:60%;transform:translate(-50%,-100%);width:max-content;max-width:min(calc(100% - 40px),30em);background:rgba(20,20,19,.92);color:#f1ede4;padding:10px 16px;border-radius:16px;font-size:13.5px;line-height:1.5;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.35);z-index:70;pointer-events:none}
