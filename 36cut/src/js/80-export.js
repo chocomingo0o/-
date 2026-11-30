@@ -58,9 +58,11 @@ async function exportPhoto(opt = {}) {
   try {
     await new Promise(r => setTimeout(r, 30));
     const lay = layoutFor(img.w, img.h, state.finish.frame);
-    let k = state.finish.saveSize === 'web' ? Math.min(1, 2048 / Math.max(lay.W, lay.H)) : 1;
     const lim = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
-    k = Math.min(k, lim / Math.max(img.w, img.h));
+    const kWeb = state.finish.saveSize === 'web' ? Math.min(1, 2048 / Math.max(lay.W, lay.H)) : 1, kGpu = lim / Math.max(img.w, img.h);
+    let k = Math.min(kWeb, kGpu);
+    // 찍은 사진을 원래보다 줄여 저장하게 되면 까닭을 알림에 적음: 저장 크기 설정 때문인지, 이 기기의 그래픽 처리 한도 때문인지
+    const cut = k >= 1 ? '' : kWeb <= kGpu ? ', 마감 탭의 저장 크기 설정에 맞춰 줄였어요' : ', 이 휴대폰의 그래픽 한도에 맞춰 줄였어요';
     k = Math.min(k, Math.sqrt(MAX_PIXELS / (lay.W * lay.H)));   // 테두리까지 합친 크기를 1,600만 화소 이하로 (iOS 캔버스 한도)
     // 사진이 GPU 텍스처 한도보다 크면 먼저 한도에 맞게 줄여서 올림
     const texSrc = Math.max(img.w, img.h) > lim ? fitCanvas(img.full, img.w, img.h, lim) : img.full;
@@ -87,7 +89,7 @@ async function exportPhoto(opt = {}) {
     const d = (state.date || isoDate(new Date())).replace(/-/g, '');
     const ok = await offerFile(`36cut_${d}_${String(state.frameNo).padStart(2, '0')}.jpg`, blob,
       () => showSheet('사진 저장', '이 화면에서는 바로 내려받기를 할 수 없어요. 아래 사진을 길게 누르거나 오른쪽 클릭해서 저장해 주세요.', { blob, opener: auto ? $('#btnShutter') : $('#btnSave') }),
-      auto ? `찍었어요. 사진첩에 저장했어요. (${size})` : undefined);
+      auto ? `찍었어요. 사진첩에 저장했어요. (${size}${cut})` : undefined);
     if (ok) { state.frameNo++; store.set('frameNo', state.frameNo); saved = true; }
   } catch (e) {
     console.error(e); toast('사진을 만들지 못했어요. 저장 크기를 긴 변 2048px로 바꿔 다시 해 보세요.');
