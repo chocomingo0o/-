@@ -11,7 +11,7 @@
 ```bash
 cd 36cut
 node tools/build.mjs        # src를 고쳤으면 먼저 www/index.html을 다시 만든다
-android/build-apk.sh        # release/36cut-v1.2.apk 와 release/36cut-v1.2.apk.sha256 이 나온다
+android/build-apk.sh        # release/36cut-v1.2.1.apk 와 release/36cut-v1.2.1.apk.sha256 이 나온다
 ```
 
 | 옵션 | 뜻 |
@@ -25,7 +25,7 @@ android/build-apk.sh        # release/36cut-v1.2.apk 와 release/36cut-v1.2.apk.
 - 처음 한 번은 도구를 `android/.cache`로 내려받아요. 빌드 도구가 약 310 MB, 스모크 테스트용이 약 420 MB예요.
   출처는 Maven Central과 PyPI이고, 받은 jar는 `tools/SHA256SUMS`, `tools/SHA256SUMS.test`의 해시와 비교해요.
   다시 받으려면 `android/.cache`를 지우고 `android/tools/fetch-tools.sh --with-test`를 돌리세요.
-- 버전은 `apktool.yml`에 있어요(versionCode 3, versionName 1.2, minSdk 29, targetSdk 34). 매니페스트 글자에는 없어요.
+- 버전은 `apktool.yml`에 있어요(versionCode 4, versionName 1.2.1, minSdk 29, targetSdk 34). 매니페스트 글자에는 없어요.
 - 저장소를 어디에 두어도 돼요. 경로는 모두 스크립트 위치에서 계산해요.
 
 빌드 순서: 웹 앱 확인, `javac --release 8`, dx로 `classes.dex`, 트리 조립(`www`를 `assets/www`로 복사),

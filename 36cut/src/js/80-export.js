@@ -79,14 +79,15 @@ async function exportPhoto(opt = {}) {
       } catch (e) { if (e.message !== 'drawing-buffer') throw e; out = null; k *= 0.7; }
     }
     if (!out) throw new Error('export-size');
-    const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', 0.92));
+    const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', auto ? 0.95 : 0.92));
+    const size = `${out.width}×${out.height}`;
     out.width = out.height = 0;                    // 캔버스 메모리 바로 돌려주기
     gl.deleteTexture(fullTex); fullTex = null;    // 저장 창이 떠 있는 동안 GPU 메모리를 잡지 않게
     if (!blob) throw new Error('blob');
     const d = (state.date || isoDate(new Date())).replace(/-/g, '');
     const ok = await offerFile(`36cut_${d}_${String(state.frameNo).padStart(2, '0')}.jpg`, blob,
       () => showSheet('사진 저장', '이 화면에서는 바로 내려받기를 할 수 없어요. 아래 사진을 길게 누르거나 오른쪽 클릭해서 저장해 주세요.', { blob, opener: auto ? $('#btnShutter') : $('#btnSave') }),
-      auto ? '찍었어요. 사진첩에 저장했어요.' : undefined);
+      auto ? `찍었어요. 사진첩에 저장했어요. (${size})` : undefined);
     if (ok) { state.frameNo++; store.set('frameNo', state.frameNo); saved = true; }
   } catch (e) {
     console.error(e); toast('사진을 만들지 못했어요. 저장 크기를 긴 변 2048px로 바꿔 다시 해 보세요.');

@@ -8,16 +8,18 @@ function camLoad() {
   const s = store.get('cam', {}) || {};
   if (s.kind === 'photo' || s.kind === 'video') cam.kind = s.kind;
   if (s.facing === 'user' || s.facing === 'environment') cam.facing = s.facing;
-  if (s.res === 720 || s.res === 1080) cam.res = s.res;
+  if (s.res === 720 || s.res === 1080 || s.res === 'max') cam.res = s.res;
   if (CAM_TIMERS.includes(s.timer)) cam.timer = s.timer;
   for (const k of CAM_FLAGS) if (typeof s[k] === 'boolean') cam[k] = s[k];
   const by = { photo: '3:4', video: '9:16' };
   for (const k of ['photo', 'video']) if (s.aspectBy && CAM_ASPECTS.includes(s.aspectBy[k])) by[k] = s.aspectBy[k];
   cam.aspectBy = by; cam.aspect = by[cam.kind];
+  // 예전 판(해상도 기본값이 720p이던 때)에 남긴 설정은 한 번만 가장 큰 크기로 올려 줌. 그 뒤에 고른 값은 그대로 둠
+  if (s.kind && s.v !== 2) { cam.res = 'max'; cam.hq = true; }
 }
 function camSave() {
   const by = { photo: '3:4', video: '9:16', ...(cam.aspectBy || {}), [cam.kind]: cam.aspect };
-  const o = { kind: cam.kind, facing: cam.facing, res: cam.res, timer: cam.timer, aspectBy: by };
+  const o = { v: 2, kind: cam.kind, facing: cam.facing, res: cam.res, timer: cam.timer, aspectBy: by };
   for (const k of CAM_FLAGS) o[k] = !!cam[k];
   store.set('cam', o);
 }
@@ -121,7 +123,7 @@ function camUiSync() {
   $('#camTimerNum').textContent = cam.timer || ''; tm.classList.toggle('on', cam.timer > 0);
   tm.setAttribute('aria-label', cam.timer ? `셀프타이머 ${cam.timer}초` : '셀프타이머 끔'); tm.disabled = rec || video;
   const as = $('#camAspect'); as.textContent = cam.aspect; as.setAttribute('aria-label', `화면 비율 ${cam.aspect}`); as.disabled = lock;
-  const q = $('#camQuality'); q.hidden = !video; q.textContent = cam.res + 'p'; q.setAttribute('aria-label', `동영상 해상도 ${cam.res}p`); q.disabled = lock;
+  const q = $('#camQuality'); q.hidden = !video; q.textContent = cam.res === 'max' ? '최대' : cam.res + 'p'; q.setAttribute('aria-label', `동영상 해상도 ${cam.res === 'max' ? '최대' : cam.res + 'p'}`); q.disabled = lock;
   $('#camTexture').setAttribute('aria-pressed', String(!!cam.texture));
   const lk = $('#camLock'); lk.hidden = !cam.canLock;
   if (lk._on !== !!cam.locked) { lk._on = !!cam.locked; $('.vf-ic', lk).innerHTML = icon(cam.locked ? 'lock' : 'lockOpen'); }
@@ -146,7 +148,7 @@ function camUiSync() {
   }
   // 설정 탭
   $$('input[name="camHq"]').forEach(r => { r.checked = (r.value === '1') === !!cam.hq; });
-  $$('input[name="camRes"]').forEach(r => { r.checked = +r.value === cam.res; r.disabled = rec; });
+  $$('input[name="camRes"]').forEach(r => { r.checked = r.value === String(cam.res); r.disabled = rec; });
   $('#camShutterSound').checked = !!cam.shutterSound; $('#camRecAudio').checked = !!cam.recAudio; $('#camRecAudio').disabled = rec;
   $('#camGridOn').checked = !!cam.grid; $('#camTextureOn').checked = !!cam.texture; $('#camHwWb').checked = !!cam.hwWb;
   // 썸네일 바탕이 카메라 화면과 사진 사이에서 바뀌면 다시 그림
@@ -195,7 +197,7 @@ function bindCamUI() {
   // 뷰파인더 위 버튼
   $('#camTimer').addEventListener('click', () => { camSetTimer(next(CAM_TIMERS, cam.timer)); camSave(); camUiSync(); });
   $('#camAspect').addEventListener('click', () => { camSetAspect(next(CAM_ASPECTS, cam.aspect)); camSave(); camUiSync(); });
-  $('#camQuality').addEventListener('click', () => { camSetRes(cam.res === 720 ? 1080 : 720); camSave(); camUiSync(); });
+  $('#camQuality').addEventListener('click', () => { camSetRes(cam.res === 'max' ? 1080 : cam.res === 1080 ? 720 : 'max'); camSave(); camUiSync(); });   // 최대 → 1080p → 720p → 최대
   $('#camTexture').addEventListener('click', () => { cam.texture = !cam.texture; camNotify('texture'); toast(cam.texture ? '필름 질감을 켰어요.' : '필름 질감을 껐어요. 색만 입혀요.'); });
   $('#camLock').addEventListener('click', () => { camToggleLock(); camUiSync(); });
   $('#camTorch').addEventListener('click', () => { camToggleTorch(); camUiSync(); });
@@ -279,7 +281,7 @@ function bindCamUI() {
 
   // 설정 탭: 카메라
   $$('input[name="camHq"]').forEach(r => r.addEventListener('change', () => { if (r.checked) { cam.hq = r.value === '1'; camNotify('hq'); } }));
-  $$('input[name="camRes"]').forEach(r => r.addEventListener('change', () => { if (r.checked) { camSetRes(+r.value); camSave(); camUiSync(); } }));
+  $$('input[name="camRes"]').forEach(r => r.addEventListener('change', () => { if (r.checked) { camSetRes(r.value === 'max' ? 'max' : +r.value); camSave(); camUiSync(); } }));
   for (const [id, key] of [['camShutterSound', 'shutterSound'], ['camRecAudio', 'recAudio'], ['camGridOn', 'grid'], ['camTextureOn', 'texture'], ['camHwWb', 'hwWb']])
     $('#' + id).addEventListener('change', e => { cam[key] = e.target.checked; camNotify(key); });
   $('#btnNewRoll').addEventListener('click', () => {

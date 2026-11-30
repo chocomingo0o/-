@@ -7,7 +7,7 @@ const cam = {
   on: false, starting: false, err: '',          // err: '', 'unsupported', 'denied', 'notfound', 'busy', 'failed'
   kind: 'photo',                                 // 'photo' | 'video'
   facing: 'environment',
-  aspect: '3:4', res: 720, timer: 0,
+  aspect: '3:4', res: 'max', timer: 0,          // res: 동영상 해상도. 'max'(카메라가 내주는 가장 큰 크기), 1080, 720
   aspectBy: { photo: '3:4', video: '9:16' },     // 종류마다 따로 기억하는 화면 비율. aspect는 지금 종류의 값
   texture: true, grid: false, hq: true, recAudio: true, shutterSound: true, hwWb: false,
   zoom: 1, zoomMin: 1, zoomMax: 4, hwZoom: false,
@@ -20,7 +20,10 @@ const cam = {
   previewCap: 1280                               // 뷰파인더 그림의 긴 변 한도(px). 기기가 버거워하면 스스로 낮춤
 };
 const CAM_CAPS = [1280, 960, 720, 540];
-const CAM_MIMES = ['video/mp4;codecs="avc1.640028,mp4a.40.2"', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+const CAM_PHOTO_SIZE = { width: { ideal: 1920 }, height: { ideal: 1440 } };   // 사진을 찍을 때 뷰파인더로 받는 영상 크기. 저장하는 사진은 정지 사진을 따로 받아 더 큼
+const CAM_MIMES = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];   // 맨 앞에는 camPickMime이 녹화 크기에 맞는 H.264 레벨을 적은 형식을 둠
+// H.264 레벨마다 받을 수 있는 화면 크기(16×16 블록 수)와 1초에 처리하는 블록 수의 한도. [레벨 값, 화면 한도, 초당 한도]
+const CAM_AVC_LEVELS = [[0x28, 8192, 245760], [0x2A, 8704, 522240], [0x32, 22080, 589824], [0x33, 36864, 983040], [0x34, 36864, 2073600]];
 const CAM_REC_LIMIT = 10 * 60 * 1000;            // 녹화는 한 번에 10분까지
 let camStream = null, camTrack = null, camVideo = null, camCaps = {}, camGen = 0;
 let camTex = null, camFrames = 0, camFrameNo = 0, camPaused = 0, camDrawErr = false, camNeedThumb = false;
@@ -56,9 +59,9 @@ function camGeom(sw, sh) {
   const tw = cw / zd / sw, th = ch / zd / sh;
   return { cw, ch, zd, ow, oh, T: [(1 - tw) / 2, (1 - th) / 2, tw, th] };   // T: 셰이더의 u_srcT(가운데를 기준으로 자름)
 }
-// 녹화 크기: 자른 그림의 짧은 변을 720이나 1080에 맞춤. 원본보다 키우지 않고 두 변 모두 짝수(영상 압축은 홀수 크기를 못 받음)
+// 녹화 크기: '최대'는 자른 그림 그대로, 아니면 짧은 변을 720이나 1080에 맞춤. 원본보다 키우지 않고 두 변 모두 짝수(영상 압축은 홀수 크기를 못 받음)
 function camRecDims(sw, sh) {
-  const g = camGeom(sw, sh), k = Math.min(1, cam.res / Math.min(g.cw, g.ch));
+  const g = camGeom(sw, sh), k = cam.res === 'max' ? 1 : Math.min(1, cam.res / Math.min(g.cw, g.ch));
   return { w: camEven(g.cw * k), h: camEven(g.ch * k) };
 }
 
@@ -220,8 +223,9 @@ async function camStart() {
   cam.starting = true; cam.err = ''; camUiSync();
   let stream = null;
   try {
-    const size = cam.kind === 'video' ? (cam.res === 1080 ? { width: { ideal: 1920 }, height: { ideal: 1080 } } : { width: { ideal: 1280 }, height: { ideal: 720 } })
-      : { width: { ideal: 1920 }, height: { ideal: 1440 } };
+    // 동영상 '최대'는 4K(3840×2160)를 청함. 카메라는 낼 수 있는 것 가운데 가장 가까운 크기를 내주므로, 4K가 안 되는 기기는 제 최대 크기로 줌
+    const short = cam.res === 'max' ? 2160 : cam.res;
+    const size = cam.kind === 'video' ? { width: { ideal: Math.round(short * 16 / 9) }, height: { ideal: short } } : CAM_PHOTO_SIZE;
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: cam.facing }, ...size, frameRate: { ideal: 30 } }, audio: false });
     const stale = () => gen !== camGen || state.mode !== 'camera' || document.hidden;   // 기다리는 사이 현상소로 갔거나 화면이 가려짐
     if (stale()) { stream.getTracks().forEach(t => t.stop()); if (gen === camGen) { cam.starting = false; camResume = document.hidden; camUiSync(); } return; }
@@ -305,7 +309,7 @@ async function camFlip() {
   if (cam.on) await camRestart(); else camUiSync();
 }
 function camSetAspect(a) { if (cam.recording || cam.busy) return; cam.aspect = a; cam.aspectBy[cam.kind] = a; camUiSync(); }
-function camSetRes(r) { if (cam.recording) return; r = +r === 1080 ? 1080 : 720; if (r === cam.res) return; cam.res = r; camUiSync(); if (cam.on && cam.kind === 'video') camRestart(); }
+function camSetRes(r) { if (cam.recording) return; r = +r === 1080 ? 1080 : +r === 720 ? 720 : 'max'; if (r === cam.res) return; cam.res = r; camUiSync(); if (cam.on && cam.kind === 'video') camRestart(); }
 function camSetTimer(t) { cam.timer = t === 3 || t === 10 ? t : 0; camUiSync(); }
 
 /* ---- 실시간 그리기 ---- */
@@ -343,6 +347,11 @@ function camDraw(now, meta) {
     return;
   }
   camFrameNo++; camFrames++;
+  if (camRec && !camRec.stopping) {   // 녹화에 실제로 담긴 장면 수와, 그사이 카메라가 보낸 장면 수(알려 주는 브라우저에서만)
+    camRec.n++;
+    const pf = meta && meta.presentedFrames > 0 ? meta.presentedFrames : 0;
+    if (pf) { if (!camRec.pf0) camRec.pf0 = pf; camRec.pf1 = pf; }
+  }
   if (G.ow !== camOutW || G.oh !== camOutH) { camOutW = G.ow; camOutH = G.oh; camUiSync(); }   // 그림 크기가 바뀌면 격자 자리도 다시 잡음
   else if (camFrames === 1) camUiSync();
   if (camFrames === 1 || camNeedThumb) { camNeedThumb = false; camSnapshotThumb(); }
@@ -419,8 +428,57 @@ function camClick() {
     }
   } catch { /* 소리를 못 내도 사진은 찍음 */ }
 }
-// 카메라에 정지 사진을 따로 찍어 달라고 함(영상의 한 장면보다 클 수 있음). 4초 안에 못 받거나 방향이 영상과 다르면 null
-async function camStill(vw, vh) {
+// 그림 가운데를 정사각형으로 잘라 24×24 회색 값으로 줄임(평균을 뺀 값). rot: 시계 방향으로 90도씩 돌리는 횟수
+function camTiny(src, sw, sh, rot) {
+  const N = 24, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d', { willReadFrequently: true }), s = Math.min(sw, sh);
+  x.translate(N / 2, N / 2); x.rotate(rot * Math.PI / 2);
+  x.drawImage(src, (sw - s) / 2, (sh - s) / 2, s, s, -N / 2, -N / 2, N, N);
+  const d = x.getImageData(0, 0, N, N).data, g = new Float32Array(N * N); let m = 0;
+  for (let i = 0; i < g.length; i++) { g[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114; m += g[i]; }
+  m /= g.length; for (let i = 0; i < g.length; i++) g[i] -= m;
+  g.mean = m;
+  return g;
+}
+// 정지 사진이 영상과 달리 눕거나 선 채로 오는 기기가 있음. 버리지 않고, 셔터를 누른 순간의 장면과 견줘 더 닮은 쪽으로 90도 돌려 씀
+function camTurn(bmp, grab) {
+  const corr = (a, b) => { let s = 0, sa = 0, sb = 0; for (let i = 0; i < a.length; i++) { s += a[i] * b[i]; sa += a[i] * a[i]; sb += b[i] * b[i]; } return s / (Math.sqrt(sa * sb) || 1); };
+  const ref = camTiny(grab, grab.width, grab.height, 0);
+  const rot = corr(camTiny(bmp, bmp.width, bmp.height, 1), ref) >= corr(camTiny(bmp, bmp.width, bmp.height, 3), ref) ? 1 : 3;
+  const c = document.createElement('canvas'); c.width = bmp.height; c.height = bmp.width;
+  const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(rot * Math.PI / 2); x.drawImage(bmp, -bmp.width / 2, -bmp.height / 2);
+  return c;
+}
+// w×h 그림을 vw:vh 비율로 가운데만 남겼을 때의 화소 수
+const camFitArea = (w, h, vw, vh) => { const a = vw / vh; return Math.min(w, h * a) * Math.min(h, w / a); };
+// 정지 사진을 못 받았거나 정지 사진이 영상의 한 장면만큼밖에 안 될 때: 영상을 잠깐 카메라가 내주는 가장 큰 크기로 바꿔 한 장면을 잡고 되돌림.
+// have: 이미 손에 쥔 사진의 화소 수. 그보다 눈에 띄게 커질 여지가 있을 때만 하고(길면 3초쯤 걸림), 여지가 없거나 실패하면 null
+async function camGrabBig(vw, vh, grab, have) {
+  const t = camTrack, v = camVideo, W = camCaps.width, H = camCaps.height;
+  if (!t || !v || typeof t.applyConstraints !== 'function' || !W || !H || !(W.max > 0 && H.max > 0)) return null;
+  // 카메라가 밝힌 크기는 가로로 긴 쪽이 width. 지금 영상과 같은 비율로, 긴 변 4608px까지
+  const L = Math.max(vw, vh), S = Math.min(vw, vh), long = Math.min(Math.max(W.max, H.max), 4608), short = Math.round(long * S / L);
+  if (!(camFitArea(long, Math.min(W.max, H.max), L, S) > have * 1.3)) return null;
+  const bigger = () => camFitArea(v.videoWidth, v.videoHeight, vw, vh) > have * 1.15;
+  let big = null;
+  try {
+    await t.applyConstraints({ width: { ideal: long }, height: { ideal: short } });
+    const t0 = performance.now();
+    while (performance.now() - t0 < 2500 && !bigger()) await new Promise(r => setTimeout(r, 60));
+    if (bigger() && camVideo === v) {
+      await new Promise(r => setTimeout(r, 300));   // 크기가 바뀐 직후에는 노출과 초점이 흔들릴 수 있어 조금 기다림
+      const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      // 바뀌는 도중의 검은 장면을 잡았으면 쓰지 않음(셔터를 누른 순간의 장면보다 훨씬 어두우면 버림)
+      const a = camTiny(grab, grab.width, grab.height, 0).mean, b = camTiny(c, c.width, c.height, 0).mean;
+      if (b >= a * 0.35 || a < 8) big = c; else c.width = c.height = 0;
+    }
+  } catch { big = null; }
+  try { await t.applyConstraints(CAM_PHOTO_SIZE); } catch { /* 되돌리지 못해도 다음에 카메라를 켤 때 제 크기로 돌아감 */ }
+  return big;
+}
+// 카메라에 정지 사진을 따로 찍어 달라고 함(영상의 한 장면보다 클 수 있음). 6초 안에 못 받으면 null
+async function camStill(vw, vh, grab) {
   try {
     const ic = new window.ImageCapture(camTrack);
     const work = (async () => {
@@ -438,9 +496,9 @@ async function camStill(vw, vh) {
       return createImageBitmap(blob, { imageOrientation: 'from-image' });
     })();
     work.catch(() => {});
-    const bmp = await Promise.race([work, new Promise(r => setTimeout(() => r(null), 4000))]);
+    const bmp = await Promise.race([work, new Promise(r => setTimeout(() => r(null), 6000))]);
     if (!bmp) { work.then(b => { if (b && b.close) b.close(); }, () => {}); return null; }
-    if ((bmp.width >= bmp.height) !== (vw >= vh)) { if (bmp.close) bmp.close(); return null; }   // 돌아간 사진이 오면 믿지 않음
+    if ((bmp.width >= bmp.height) !== (vw >= vh)) { const turned = camTurn(bmp, grab); if (bmp.close) bmp.close(); return turned; }   // 돌아간 채 온 사진은 장면에 맞춰 돌려 씀
     return bmp;
   } catch { return null; }
 }
@@ -484,10 +542,18 @@ async function camTakePhoto() {
     const grab = document.createElement('canvas'); grab.width = vw; grab.height = vh;
     grab.getContext('2d').drawImage(v, 0, 0, vw, vh);
     let bmp = null;
-    if (cam.hq && typeof window.ImageCapture === 'function' && camTrack) bmp = await camStill(vw, vh);
-    if (gen !== camGen || state.mode !== 'camera') { if (bmp && bmp.close) bmp.close(); return; }
+    const drop = b => { if (!b) return; if (b.close) b.close(); else b.width = b.height = 0; };   // 비트맵이든 캔버스든 메모리를 바로 돌려줌
+    const fit = b => (b ? camFitArea(b.width, b.height, vw, vh) : 0);
+    if (cam.hq && typeof window.ImageCapture === 'function' && camTrack) bmp = await camStill(vw, vh, grab);
+    if (cam.hq && gen === camGen && cam.on && state.mode === 'camera') {
+      // 늘 가장 큰 사진을 남김: 정지 사진을 못 받았거나 영상의 한 장면만큼밖에 안 되는 기기에서는 영상을 잠깐 가장 크게 바꿔 잡은 장면과 견줘 큰 쪽을 씀
+      const big = await camGrabBig(vw, vh, grab, Math.max(vw * vh, fit(bmp)));
+      if (big) { drop(bmp); bmp = big; }
+    }
+    if (bmp && fit(bmp) < vw * vh * 0.9) { drop(bmp); bmp = null; }   // 정지 사진이 영상의 한 장면보다 작게 오는 기기: 셔터를 누른 순간의 장면을 씀
+    if (gen !== camGen || state.mode !== 'camera') { drop(bmp); return; }
     const shot = bmp ? camCrop(bmp, bmp.width, bmp.height, vw, vh) : camCrop(grab, vw, vh, vw, vh);
-    if (bmp && bmp.close) bmp.close();
+    drop(bmp);
     grab.width = grab.height = 0;
     // 현상소와 같은 길로 현상하고 저장. 그동안은 GL 캔버스를 저장 쪽이 쓰므로 실시간 그리기를 쉼
     camPause(); paused = true;
@@ -509,10 +575,17 @@ async function camTakePhoto() {
 }
 
 /* ---- 동영상 녹화 ---- */
-function camPickMime() { try { return CAM_MIMES.find(m => MediaRecorder.isTypeSupported(m)) || ''; } catch { return ''; } }
+// 녹화 크기를 담을 수 있는 가장 낮은 H.264 레벨(4.0은 1080p까지, 4K는 5.1). 레벨을 화면보다 낮게 적으면 인코더가 거절하는 기기가 있음. 맞는 레벨이 없으면 0
+function camAvcLevel(w, h) {
+  const mbs = Math.ceil(w / 16) * Math.ceil(h / 16), hit = CAM_AVC_LEVELS.find(([, fs, rate]) => mbs <= fs && mbs * 30 <= rate);
+  return hit ? hit[0] : 0;
+}
+function camPickMime(w = 1280, h = 720) {
+  const lv = camAvcLevel(w, h), list = lv ? [`video/mp4;codecs="avc1.6400${lv.toString(16).toUpperCase()},mp4a.40.2"`, ...CAM_MIMES] : CAM_MIMES;   // 레벨을 못 정하면 적지 않고 브라우저에 맡김
+  try { return list.find(m => MediaRecorder.isTypeSupported(m)) || ''; } catch { return ''; }
+}
 async function camRecStart() {
-  const mime = camCanRecord() ? camPickMime() : '';
-  if (!mime) { toast('이 기기에서는 동영상 녹화를 쓸 수 없어요.'); return; }
+  if (!camCanRecord() || !camPickMime()) { toast('이 기기에서는 동영상 녹화를 쓸 수 없어요.'); return; }
   const gen = camGen;
   cam.busy = true; camUiSync();
   let mic = null, sink = null, cs = null, started = false;
@@ -524,12 +597,14 @@ async function camRecStart() {
     if (gen !== camGen || !cam.on || !camVideo) return;
     const sw = camVideo.videoWidth, sh = camVideo.videoHeight;
     if (!sw || !sh || !gl || gl.isContextLost()) throw new Error('not-ready');
+    const dims = camRecDims(sw, sh), mime = camPickMime(dims.w, dims.h);
+    if (!mime) throw new Error('no-mime');
     const d = new Date(), p2 = n => String(n).padStart(2, '0'), base = mime.split(';')[0];
     const name = `36cut_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.${base === 'video/mp4' ? 'mp4' : 'webm'}`;
     // 앱 안에서는 1초마다 나오는 조각을 바로 파일에 적어 메모리가 늘지 않게 함. 브라우저에서는 모아 두었다가 한 번에 저장
     if (window.Film36Sink && typeof window.Film36Sink.open === 'function') sink = await window.Film36Sink.open(name, base);
     if (gen !== camGen || !cam.on || !camVideo) return;
-    camRecSize = camRecDims(sw, sh);
+    camRecSize = dims;
     camDraw(performance.now());                       // 캔버스를 녹화 크기로 바꾸고 첫 장면을 그려 둠
     // 마침 그릴 장면이 없었더라도 녹화 도중에 캔버스 크기가 바뀌는 일은 없게 미리 맞춰 둠
     if (glCanvas.width !== camRecSize.w || glCanvas.height !== camRecSize.h) { glCanvas.width = camRecSize.w; glCanvas.height = camRecSize.h; }
@@ -537,8 +612,8 @@ async function camRecStart() {
     const stream = new MediaStream([...cs.getVideoTracks(), ...(mic ? mic.getAudioTracks() : [])]);
     // MP4는 키 프레임에서만 조각을 끊어 내보내므로 1초마다 키 프레임을 넣게 함(휴대폰 카메라의 보통 값). 그래야 조각이 1초마다 나와 메모리에 쌓이지 않음.
     // 이 항목을 모르는 브라우저는 무시하고 제 간격대로 내보냄
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(camRecSize.w * camRecSize.h * 30 * 0.16), audioBitsPerSecond: 128000, videoKeyFrameIntervalDuration: 1000 });
-    const R = { rec, sink, mic, cs, name, base, chunks: [], t0: performance.now(), timer: 0, fail: '', why: '', stopping: false, finished: false, finish: null, done: null };
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.min(60e6, Math.round(camRecSize.w * camRecSize.h * 30 * 0.16)), audioBitsPerSecond: 128000, videoKeyFrameIntervalDuration: 1000 });
+    const R = { rec, sink, mic, cs, name, base, w: camRecSize.w, h: camRecSize.h, chunks: [], t0: performance.now(), t1: 0, n: 0, pf0: 0, pf1: 0, timer: 0, fail: '', why: '', stopping: false, finished: false, finish: null, done: null };
     R.done = new Promise(res => { R.finish = res; });
     rec.ondataavailable = e => {
       if (!e.data || !e.data.size) return;
@@ -571,7 +646,7 @@ async function camRecStart() {
 function camRecStop(why) {
   const R = camRec; if (!R) return Promise.resolve(false);
   if (!R.stopping) {
-    R.stopping = true; R.why = why || ''; clearInterval(R.timer);
+    R.stopping = true; R.t1 = performance.now(); R.why = why || ''; clearInterval(R.timer);
     try { if (R.rec.state !== 'inactive') R.rec.stop(); else camRecFinish(R); } catch { camRecFinish(R); }
   }
   return R.done;
@@ -583,7 +658,17 @@ async function camRecFinish(R) {
   if (camRec === R) camRec = null;
   if (!camRec) { camRecSize = null; cam.recording = false; camUiRec(null); camAndroid('lockOrientation', false); camUiSync(); }
   const why = { limit: '10분이 되어 녹화를 마쳤어요. ', hidden: '화면이 가려져서 녹화를 마쳤어요. ', ended: '카메라가 멈춰서 녹화를 마쳤어요. ', gl: '그래픽 처리가 멈춰서 녹화를 마쳤어요. ' }[R.why] || '';
-  const said = why + '동영상을 저장했어요.', sorry = '동영상을 저장하지 못했어요. 저장 공간이 넉넉한지 확인한 뒤 다시 해 주세요.';
+  // 3초 넘게 찍었는데 1초에 20장면도 못 담았으면 알려 줌. 어두워서 카메라가 스스로 느려진 것(카메라가 보낸 장면 수도 적음)은 빼고, 휴대폰이 버거워서 놓친 경우만
+  const dur = ((R.t1 || performance.now()) - R.t0) / 1000, fps = dur > 0 ? R.n / dur : 0, sent = R.pf1 > R.pf0 ? (R.pf1 - R.pf0) / dur : 0;
+  let slow = '';
+  if (dur >= 3 && fps < 20 && (!sent || sent > fps * 1.3)) {
+    slow = ` 휴대폰이 버거워서 1초에 ${Math.max(1, Math.round(fps))}장면만 담겼어요.`
+      + (R.w * R.h > 1280 * 720 * 1.2 ? ' 설정에서 동영상 해상도를 낮추면 더 부드러워요.' : cam.texture ? ' 뷰파인더의 필름 질감을 끄면 더 부드러워요.' : '');
+  }
+  const big = R.w * R.h > 1920 * 1088;
+  const said = why + `동영상을 저장했어요. (${R.w}×${R.h})` + slow;
+  // 큰 화면에서 녹화기가 멈췄으면 저장 공간보다 인코더가 그 크기를 못 받는 쪽일 가능성이 큼
+  const sorry = R.fail === 'rec' && big ? '이 크기로는 녹화하지 못했어요. 설정에서 동영상 해상도를 1080p로 낮춰 다시 해 주세요.' : '동영상을 저장하지 못했어요. 저장 공간이 넉넉한지 확인한 뒤 다시 해 주세요.';
   let ok = false;
   try {
     if (R.sink) {

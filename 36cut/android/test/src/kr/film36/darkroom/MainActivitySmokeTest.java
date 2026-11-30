@@ -189,8 +189,8 @@ public class MainActivitySmokeTest {
         PackageInfo pi = a.getPackageManager().getPackageInfo(a.getPackageName(),
                 PackageManager.GET_PERMISSIONS | PackageManager.GET_CONFIGURATIONS | PackageManager.GET_ACTIVITIES);
         assertEquals("kr.film36.darkroom", pi.packageName);
-        assertEquals(3, pi.versionCode);
-        assertEquals("1.2", pi.versionName);
+        assertEquals(4, pi.versionCode);
+        assertEquals("1.2.1", pi.versionName);
         List<String> perms = Arrays.asList(pi.requestedPermissions);
         assertEquals(Arrays.asList("android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"), perms);
         List<String> features = new ArrayList<String>();

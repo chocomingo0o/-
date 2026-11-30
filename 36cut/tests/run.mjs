@@ -109,7 +109,8 @@ function fakeBridge([mode, theme, bridge, extra]) {
     window.MediaRecorder = class extends MR {
       constructor(stream, opt) { super(stream, opt); const log = { opt, mime: this.mimeType, tracks: stream.getTracks().map(t => t.kind), chunks: [] }; window.__rec.push(log); this.addEventListener('dataavailable', e => { if (e.data && e.data.size) log.chunks.push(e.data); }); }
     };
-    window.MediaRecorder.isTypeSupported = t => MR.isTypeSupported(t);
+    window.__types = [];
+    window.MediaRecorder.isTypeSupported = t => { window.__types.push(t); return MR.isTypeSupported(t); };
   }
   window.__takePhoto = 0;
   if (window.ImageCapture) { const tp = ImageCapture.prototype.takePhoto; ImageCapture.prototype.takePhoto = function (...a) { window.__takePhoto++; return tp.apply(this, a); }; }
@@ -885,7 +886,7 @@ if (want('photo')) {
 
 /* ---- 동영상 녹화 ---- */
 if (want('video')) {
-  const { ctx, page, errors } = await open({ mode: 'camera', dsf: 2, extra: { store: { cam: { kind: 'video' } } } });
+  const { ctx, page, errors } = await open({ mode: 'camera', dsf: 2, extra: { store: { cam: { kind: 'video', res: 720, v: 2 } } } });
   const HOUSE = [PATCH.house[0] / 1280, (PATCH.house[1] - 120) / 720];   // 16:9로 잘린 영상(위아래 120px씩 빠짐)에서 빨간 집의 자리
   const record = async (ms, during) => {
     const n = await page.evaluate(() => window.__saved.length);
@@ -936,6 +937,7 @@ if (want('video')) {
     const calls = await page.evaluate(id => window.__calls.filter(c => c[1] === id).map(c => c[0]), f.id);
     must(calls[0] === 'open' && calls.at(-1) === 'close' && calls.slice(1, -1).every(c => c === 'write'), '브리지를 부른 순서: ' + calls.join(' '));
     must(rec.opt.videoBitsPerSecond === Math.round(1280 * 720 * 30 * 0.16) && rec.opt.audioBitsPerSecond === 128000, '녹화 설정: ' + JSON.stringify(rec.opt));
+    must((await page.evaluate(() => window.__types)).includes('video/mp4;codecs="avc1.640028,mp4a.40.2"'), '720p인데 H.264 레벨 4.0 형식을 먼저 묻지 않았어요');
     must([...rec.tracks].sort().join() === 'audio,video', '녹화한 트랙: ' + rec.tracks.join());
     const gum1 = (await page.evaluate(() => window.__gum)).filter(c => c.audio);
     must(gum1.length === 1 && !gum1[0].video && gum1[0].audio.echoCancellation === false && gum1[0].audio.noiseSuppression === false && gum1[0].audio.autoGainControl === false, '마이크 요청이 달라요: ' + JSON.stringify(gum1));
@@ -975,6 +977,29 @@ if (want('video')) {
     must(await page.locator('#camAspect').innerText() === '9:16', '9:16으로 돌아오지 않았어요');
     return `${f.info.v.width}x${f.info.v.height}`;
   });
+  await check('동영상: 해상도 최대는 4K를 청하고, 자른 그림 그대로(이 카메라는 1280×960) 녹화하며 크기에 맞는 H.264 레벨을 물음', async () => {
+    const gumN = () => page.evaluate(() => window.__gum.length);
+    const setQ = async label => { const n = await gumN(); await page.click('#camQuality'); must(await page.locator('#camQuality').innerText() === label, `해상도 버튼이 ${label}로 바뀌지 않았어요`); await page.waitForFunction(n => window.__gum.length > n, n, { timeout: 8000 }); await camLive(page); return (await page.evaluate(() => window.__gum)).at(-1).video; };
+    const gMax = await setQ('최대');   // 720p 다음은 최대
+    must(gMax.width.ideal === 3840 && gMax.height.ideal === 2160, '최대인데 카메라에 청한 크기: ' + JSON.stringify(gMax));
+    for (let i = 0; i < 3; i++) await page.click('#camAspect');   // 9:16 → 1:1 → 16:9 → 3:4
+    must(await page.locator('#camAspect').innerText() === '3:4', '3:4로 바뀌지 않았어요');
+    await grabUntil(page, g => Math.abs(g.w / g.h - 4 / 3) < 0.01, 4000);
+    const f = await record(1800);
+    must(f.info.v.width === 1280 && f.info.v.height === 960, `최대인데 ${f.info.v.width}x${f.info.v.height}로 녹화했어요`);
+    await waitToast(page, /동영상을 저장했어요\. \(1280×960\)/);
+    const rec = await page.evaluate(() => ({ opt: window.__rec.at(-1).opt, types: window.__types }));
+    must(rec.opt.videoBitsPerSecond === Math.round(1280 * 960 * 30 * 0.16), '녹화 설정: ' + JSON.stringify(rec.opt));
+    must(rec.types.includes('video/mp4;codecs="avc1.640032,mp4a.40.2"'), '1280×960인데 H.264 레벨 5.0 형식을 묻지 않았어요: ' + [...new Set(rec.types)].join(' | '));
+    await page.click('#camAspect');
+    must(await page.locator('#camAspect').innerText() === '9:16', '9:16으로 돌아오지 않았어요');
+    const g1080 = await setQ('1080p'), g720 = await setQ('720p');
+    must(g1080.width.ideal === 1920 && g1080.height.ideal === 1080 && g720.width.ideal === 1280 && g720.height.ideal === 720, '1080p와 720p에서 청한 크기: ' + JSON.stringify([g1080, g720]));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('film36.cam')));
+    must(stored.res === 720 && stored.v === 2, '해상도 설정이 저장되지 않았어요: ' + JSON.stringify(stored));
+    await clean(page, errors);
+    return `${f.info.v.width}x${f.info.v.height}, ${(rec.opt.videoBitsPerSecond / 1e6).toFixed(1)}Mbps`;
+  });
   await check('동영상: 화면이 가려지면 녹화를 마무리해 저장하고 카메라를 놓았다가, 돌아오면 다시 켬', async () => {
     const n = await page.evaluate(() => window.__saved.length);
     await page.click('#btnShutter'); await waitRec(page, '1'); await page.waitForTimeout(1800);
@@ -1011,6 +1036,143 @@ if (want('video')) {
   });
   await ctx.close();
   if (firstFile) console.log('      ffprobe: ' + execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=format_name,size:stream=index,codec_type,codec_name,profile,width,height,pix_fmt,r_frame_rate,sample_rate,channels', '-of', 'compact', firstFile], { encoding: 'utf8' }).trim().split('\n').join('\n               '));
+}
+
+/* ---- 최대 해상도: 설정 옮기기, 돌아간 정지 사진, 정지 사진이 작을 때 큰 장면으로 대신하기, 4K 녹화 ---- */
+if (want('maxres')) {
+  // 영상 크기를 바꾸는 요청(줌 같은 기기 조작은 빼고)을 적어 두고, 정지 사진을 실패시키거나 돌려서 내줄 수 있게 함
+  const spy = () => {
+    window.__apply = []; window.__rot = 0; window.__stillFail = false;
+    const P = MediaStreamTrack.prototype, app0 = P.applyConstraints;
+    P.applyConstraints = function (c) { if (this.kind === 'video' && c && !c.advanced) window.__apply.push(JSON.parse(JSON.stringify(c))); return app0.call(this, c); };
+    if (!window.ImageCapture) return;
+    const tp = ImageCapture.prototype.takePhoto;
+    ImageCapture.prototype.takePhoto = async function (...a) {
+      if (window.__stillFail) throw new DOMException('no still', 'NotSupportedError');
+      const blob = await tp.apply(this, a), rot = window.__rot;
+      if (!rot) return blob;
+      // 영상보다 두 배 큰 사진이 90도 돌아간 채 오는 기기(rot 1: 시계 방향, 3: 반시계 방향)
+      const bm = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = bm.height * 2; c.height = bm.width * 2;
+      const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(rot * Math.PI / 2); x.scale(2, 2); x.drawImage(bm, -bm.width / 2, -bm.height / 2);
+      return new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
+    };
+  };
+  const snap = async (page, ms = 25000) => {
+    const n = await page.evaluate(() => window.__saved.length);
+    await page.click('#btnShutter'); await waitSavedN(page, n + 1, ms);
+    const toast = await toastText(page);
+    await idle(page);
+    const f = await savedBuf(page); return { ...f, toast, st: await imgStat(page, f.buf, f.mime) };
+  };
+  {
+    // v1.2 첫 판이 저장한 설정(판 번호가 없음): 720p, 빠르게 찍기
+    const { ctx, page, errors } = await open({ mode: 'camera', extra: { store: { cam: { kind: 'video', res: 720, hq: false } } } });
+    await check('최대 해상도(설정): 예전 설정은 한 번만 최대와 센서 원본으로 옮기고, 그 뒤에 고른 값은 다시 열어도 그대로임', async () => {
+      await camLive(page);
+      must(await page.locator('#camQuality').innerText() === '최대', '예전 설정인데 해상도가 ' + await page.locator('#camQuality').innerText());
+      const g0 = (await page.evaluate(() => window.__gum)).at(-1).video;
+      must(g0.width.ideal === 3840 && g0.height.ideal === 2160, '카메라에 청한 크기: ' + JSON.stringify(g0));
+      await page.click('#btnPanel'); await settle(page); await page.click('#tab-camera');
+      const radios = () => page.evaluate(() => [document.querySelector('input[name="camRes"]:checked').value, document.querySelector('input[name="camHq"]:checked').value]);
+      must((await radios()).join() === 'max,1', '설정 탭의 해상도와 사진 화질: ' + await radios());
+      const n = await page.evaluate(() => window.__gum.length);
+      await page.locator('input[name="camRes"][value="1080"]').check({ force: true });
+      await page.waitForFunction(n => window.__gum.length > n, n, { timeout: 8000 });
+      await page.keyboard.press('Escape'); await settle(page); await camLive(page);
+      must(await page.locator('#camQuality').innerText() === '1080p', '설정 탭에서 1080p를 골랐는데 버튼이 ' + await page.locator('#camQuality').innerText());
+      const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('film36.cam')));
+      must(stored.res === 1080 && stored.v === 2 && stored.hq === true, '저장한 설정: ' + JSON.stringify(stored));
+      await page.reload();
+      await page.waitForFunction(() => document.querySelector('.app').dataset.mode && document.querySelectorAll('#strip .film').length > 0);
+      await camLive(page);
+      must(await page.locator('#camQuality').innerText() === '1080p', '다시 열었더니 해상도가 ' + await page.locator('#camQuality').innerText());
+      const g1 = (await page.evaluate(() => window.__gum)).at(-1).video;
+      must(g1.width.ideal === 1920 && g1.height.ideal === 1080, '다시 연 뒤 청한 크기: ' + JSON.stringify(g1));
+      await clean(page, errors);
+    });
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await open({ mode: 'camera', init: spy, extra: { settings: { lookId: 'o-plain' } } });
+    await check('최대 해상도(사진): 정지 사진이 돌아간 채 와도 버리지 않고 장면에 맞게 바로 세워 큰 사진으로 저장함', async () => {
+      await camLive(page); await grabUntil(page, g => lumaAt(g, g.film, ...UV('white')) > 150);
+      const plain = await snap(page);
+      must(plain.st.w === 1280 && plain.st.h === 960 && /\(1280×960\)/.test(plain.toast), `그대로 온 정지 사진: ${plain.st.w}x${plain.st.h}, 알림 "${plain.toast}"`);
+      const out = [];
+      for (const rot of [1, 3]) {
+        await page.evaluate(r => { window.__rot = r; }, rot);
+        const f = await snap(page);
+        must(f.st.w === 2560 && f.st.h === 1920, `돌아간 사진(${rot})을 ${f.st.w}x${f.st.h}로 저장했어요`);
+        must(/찍었어요\. 사진첩에 저장했어요\. \(2560×1920\)/.test(f.toast), '알림에 저장한 크기가 없어요: ' + f.toast);
+        must(chromaAt(f.st, f.st, ...UV('house')) > 50 && lumaAt(f.st, f.st, ...UV('white')) > 180 && lumaAt(f.st, f.st, ...UV('black')) < 60, `돌아간 사진(${rot})을 바로 세우지 못했어요`);
+        must(gridDiff(plain.st, f.st) < 6, `바로 세운 사진(${rot})이 그대로 찍은 사진과 달라요(${gridDiff(plain.st, f.st).toFixed(1)})`);
+        out.push(`${rot === 1 ? '시계' : '반시계'} 방향 ${f.st.w}x${f.st.h}`);
+      }
+      // 이 카메라는 1280×960보다 큰 영상을 못 내므로 영상 크기를 바꿔 보지 않아야 함(괜히 기다리게 하지 않음)
+      must((await page.evaluate(() => window.__apply)).length === 0, '더 커질 여지가 없는데 영상 크기를 바꿨어요: ' + JSON.stringify(await page.evaluate(() => window.__apply)));
+      await clean(page, errors);
+      return out.join(', ');
+    });
+    await ctx.close();
+  }
+  // 크로미움의 기본 가짜 카메라: 영상은 3840×2160까지 내주지만 정지 사진은 영상의 한 장면만 한 크기로만 줌
+  const b3 = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...GL_ARGS] });
+  {
+    const { ctx, page, errors } = await open({ from: b3, mode: 'camera', init: spy, extra: { settings: { lookId: 'o-plain' } } });
+    await check('최대 해상도(사진): 정지 사진을 못 받으면 영상을 잠깐 가장 크게 바꿔 잡은 큰 장면을 저장하고 되돌림', async () => {
+      await camLive(page); await settle(page, 800);
+      const size = () => page.evaluate(() => { const s = window.__streams.at(-1).getVideoTracks()[0].getSettings(); return [s.width, s.height]; });
+      const [vw, vh] = await size();
+      must(vw * vh <= 1920 * 1440, `뷰파인더 영상이 ${vw}x${vh}`);
+      const out = [];
+      for (const fail of [false, true]) {
+        await page.evaluate(f => { window.__stillFail = f; window.__apply = []; }, fail);
+        const f = await snap(page, 90000);
+        must(f.st.w * f.st.h > vw * vh * 1.3 && Math.abs(f.st.w / f.st.h - 4 / 3) < 0.01, `${fail ? '정지 사진 실패' : '정지 사진 받음'}: 영상 ${vw}x${vh}인데 사진이 ${f.st.w}x${f.st.h}`);
+        must(f.toast.includes(`(${f.st.w}×${f.st.h})`), '알림에 저장한 크기가 없어요: ' + f.toast);
+        const ap = await page.evaluate(() => window.__apply);
+        // 정지 사진이 이미 충분히 크면 영상 크기를 건드리지 않고, 정지 사진이 없으면 가장 큰 크기를 청했다가 뷰파인더 크기로 되돌림
+        const swapped = ap.length === 2 && ap[0].width.ideal === 3840 && ap[0].height.ideal === 2880 && ap[1].width.ideal === 1920 && ap[1].height.ideal === 1440;
+        must(fail ? swapped : swapped || ap.length === 0, '영상 크기를 바꾼 요청: ' + JSON.stringify(ap));
+        await page.waitForFunction(([w, h]) => { const s = window.__streams.at(-1).getVideoTracks()[0].getSettings(); return s.width === w && s.height === h; }, [vw, vh], { timeout: 8000 });
+        out.push(`${fail ? '실패' : '받음'} → ${f.st.w}x${f.st.h}${ap.length ? '(영상을 키워 잡음)' : ''}`);
+      }
+      await camLive(page);
+      await clean(page, errors);
+      return `뷰파인더 영상 ${vw}x${vh}, 정지 사진 ` + out.join(', ');
+    });
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await open({ from: b3, mode: 'camera', init: spy });
+    await check('최대 해상도(동영상): 처음 쓰는 기기는 최대로 시작해 4K로 녹화하고, 장면을 놓치면 알림으로 알려 줌', async () => {
+      await page.click('#btnKindVideo');
+      await page.waitForFunction(() => document.querySelector('.app').dataset.kind === 'video' && !document.querySelector('#camQuality').hidden);
+      await camLive(page, 30000);
+      must(await page.locator('#camQuality').innerText() === '최대', '처음 쓰는데 해상도가 ' + await page.locator('#camQuality').innerText());
+      const g = (await page.evaluate(() => window.__gum)).at(-1).video;
+      must(g.width.ideal === 3840 && g.height.ideal === 2160, '카메라에 청한 크기: ' + JSON.stringify(g));
+      const src = await page.evaluate(() => { const s = window.__streams.at(-1).getVideoTracks()[0].getSettings(); return [s.width, s.height]; });
+      must(src.join('x') === '3840x2160', '카메라가 내준 영상: ' + src.join('x'));
+      const n = await page.evaluate(() => window.__saved.length);
+      await page.click('#btnShutter'); await waitRec(page, '1', 60000);
+      await page.waitForTimeout(4500);
+      await page.click('#btnShutter'); await waitRec(page, '0', 60000); await waitSavedN(page, n + 1, 90000);
+      const toast = await toastText(page);
+      const f = await savedBuf(page), file = path.join(WORK, 'max-4k' + fileExt(f)); fs.writeFileSync(file, f.buf);
+      const I = probe(file), rec = await page.evaluate(() => ({ opt: window.__rec.at(-1).opt, types: window.__types }));
+      must(I.v && I.v.width === 3840 && I.v.height === 2160, `녹화한 크기 ${I.v && I.v.width}x${I.v && I.v.height}`);
+      must(/동영상을 저장했어요\. \(3840×2160\)/.test(toast), '알림에 녹화한 크기가 없어요: ' + toast);
+      must(rec.types.includes('video/mp4;codecs="avc1.640033,mp4a.40.2"'), '4K인데 H.264 레벨 5.1 형식을 묻지 않았어요: ' + [...new Set(rec.types)].join(' | '));
+      must(rec.opt.videoBitsPerSecond === Math.round(3840 * 2160 * 30 * 0.16), '녹화 설정: ' + JSON.stringify(rec.opt));
+      // 소프트웨어로 그리는 시험 환경은 4K를 1초에 20장면씩 그리지 못하므로, 장면을 놓쳤다는 안내가 함께 나와야 함
+      must(I.frames / Math.max(I.dur, 0.1) >= 20 || /휴대폰이 버거워서 1초에 \d+장면만 담겼어요\. 설정에서 동영상 해상도를 낮추면 더 부드러워요\./.test(toast), `장면을 놓쳤는데(${I.frames}장, ${I.dur.toFixed(2)}초) 알려 주지 않았어요: ${toast}`);
+      await clean(page, errors);
+      return `${I.v.codec_name} ${I.v.width}x${I.v.height} ${I.dur.toFixed(2)}초 ${I.frames}장, ${f.buf.length}바이트, 알림 "${toast}"`;
+    });
+    await ctx.close();
+  }
+  await b3.close();
 }
 
 /* ---- 안드로이드 저장 창구(src/bridge.js의 Film36Sink)를 직접 불러 봄 ---- */
