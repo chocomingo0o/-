@@ -26,7 +26,7 @@ function runThumbs() {
   const buf = new Uint8Array(192 * 128 * 4), id = new ImageData(192, 128);
   let n = 0;
   for (const [l, els] of todo) {
-    if (n++ >= 6) { scheduleThumbs(); break; }   // 한 번에 조금씩 그려 화면이 멈칫하지 않게
+    if (n++ >= (cam.recording ? 2 : 6)) { scheduleThumbs(); break; }   // 한 번에 조금씩 그려 화면이 멈칫하지 않게. 녹화 중에는 더 조금씩
     renderGL(src, 192, 128, { bypass: false, lut: l.lut, lutMix: 1, expo: 1, wb: [1, 1, 1], fade: 0, hal: 0, bloom: 0, vig: 0, leak: 0, grain: 0, cells: 1000, leakPos: [0, 0], leakRad: 1, leakCol: [0, 0, 0], white: 1, mono: false }, thumbRT);
     gl.readPixels(0, 0, 192, 128, gl.RGBA, gl.UNSIGNED_BYTE, buf);
     for (let y = 0; y < 128; y++) id.data.set(buf.subarray((127 - y) * 768, (128 - y) * 768), y * 768);

@@ -375,6 +375,7 @@ function camResumeDraw() { camPaused = Math.max(0, camPaused - 1); camAdaptReset
 /* ---- 필름 썸네일 바탕(명세 6.7): 지금 화면의 가운데를 3:2로 잘라 192×128로 올림 ---- */
 function camSnapshotThumb() {
   if (!camIsLive() || !gl || gl.isContextLost()) return;
+  if (cam.recording && camThumbTex) return;   // 녹화 중에는 썸네일을 통째로 다시 그리지 않음(그리는 동안 녹화 장면이 끊길 수 있음). 앞서 만든 것을 그대로 씀
   const v = camVideo, sw = v.videoWidth, sh = v.videoHeight; if (!sw || !sh) return;
   const c = camThumbCv || (camThumbCv = document.createElement('canvas')); c.width = 192; c.height = 128;
   const x = c.getContext('2d'), r = Math.max(192 / sw, 128 / sh);
@@ -530,6 +531,8 @@ async function camRecStart() {
     if (gen !== camGen || !cam.on || !camVideo) return;
     camRecSize = camRecDims(sw, sh);
     camDraw(performance.now());                       // 캔버스를 녹화 크기로 바꾸고 첫 장면을 그려 둠
+    // 마침 그릴 장면이 없었더라도 녹화 도중에 캔버스 크기가 바뀌는 일은 없게 미리 맞춰 둠
+    if (glCanvas.width !== camRecSize.w || glCanvas.height !== camRecSize.h) { glCanvas.width = camRecSize.w; glCanvas.height = camRecSize.h; }
     cs = glCanvas.captureStream(30);
     const stream = new MediaStream([...cs.getVideoTracks(), ...(mic ? mic.getAudioTracks() : [])]);
     // MP4는 키 프레임에서만 조각을 끊어 내보내므로 1초마다 키 프레임을 넣게 함(휴대폰 카메라의 보통 값). 그래야 조각이 1초마다 나와 메모리에 쌓이지 않음.

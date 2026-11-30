@@ -709,6 +709,20 @@ if (want('live')) {
     must(+(await page.getAttribute('#camDial', 'aria-valuenow')) > 1.2, '휠로 줌이 커지지 않았어요');
     await page.focus('#camDial'); await page.keyboard.press('Home');
   });
+  await check('노출 보정: 기기가 못 하면 카메라 화면에만 밝기를 더하고 조절 탭의 노출은 그대로 둠', async () => {
+    const a = await camGrab(page), g0 = lumaAt(a, a.film, ...UV('grey'));
+    await page.click('#camEvBtn'); await page.focus('#camDial'); await page.keyboard.press('PageUp');
+    must((await page.locator('#camDialVal').innerText()).startsWith('+1.0'), '노출 보정이 +1.0이 아니에요: ' + await page.locator('#camDialVal').innerText());
+    const b = await grabUntil(page, g => lumaAt(g, g.film, ...UV('grey')) > g0 + 20, 4000), g1 = lumaAt(b, b.film, ...UV('grey'));
+    must(g1 > g0 + 20, `+1 EV인데 회색 조각 밝기가 ${g0.toFixed(0)}에서 ${g1.toFixed(0)}`);
+    await settle(page, 400);
+    const st = await page.evaluate(() => JSON.parse(localStorage.getItem('film36.settings')));
+    must(!st.adjust || !st.adjust.exposure, '조절 탭의 노출 값이 바뀌었어요');
+    await page.keyboard.press('PageDown'); await page.click('#camEvBtn');
+    const c = await grabUntil(page, g => Math.abs(lumaAt(g, g.film, ...UV('grey')) - g0) < 6, 4000);
+    must(Math.abs(lumaAt(c, c.film, ...UV('grey')) - g0) < 6, '0으로 돌렸는데 밝기가 돌아오지 않았어요');
+    return `회색 조각 밝기 ${g0.toFixed(0)} → ${g1.toFixed(0)}`;
+  });
   await check('필름 띠 썸네일이 지금 카메라 화면으로 그려짐', async () => {
     const t0 = Date.now(); let n = 0;
     while (Date.now() - t0 < 10000 && (n = await paintedThumbs(page, '#strip')) < 3) await page.waitForTimeout(200);
