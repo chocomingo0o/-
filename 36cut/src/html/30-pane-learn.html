@@ -18,7 +18,7 @@
           <p>LUT은 픽셀의 위치나 둘레 픽셀과 상관없이 그 픽셀의 색만 보고 출력 색을 정해요. 할레이션과 확산은 둘레의 밝은 빛을 모아야 하고, 비네팅과 빛샘은 위치에 따라 세기가 달라요. 그래서 이런 효과는 LUT과 따로 계산해요.</p></div>
         <hr class="divider">
         <div><h3>필름 시뮬레이션 LUT 출처</h3>
-          <p>필름 이름이 붙은 LUT 18종은 RawTherapee Film Simulation Collection(2015-09-20)에서 왔어요. 제작자는 Pat David, Pavlov Dmitry, Michael Ezra이고 라이선스는 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko" target="_blank" rel="noopener">CC BY-SA 4.0</a>이에요. 원래 배포처는 <a href="https://rawpedia.rawtherapee.com/Film_Simulation" target="_blank" rel="noopener">RawPedia의 Film Simulation 문서</a>이고, 파일은 <a href="https://github.com/cedeber/hald-clut/tree/3b3180f82d4dcea1e6e8c5648473539a910d7f49/HaldCLUT/Film%20Simulation" target="_blank" rel="noopener">cedeber/hald-clut 저장소의 Film Simulation 폴더</a>에서 받았어요. 저장소 첫 화면에는 GPL-3.0이 표시되지만, 이 폴더에 든 RawTherapee 원본 README.txt에 적힌 CC BY-SA 4.0을 따라요.</p>
+          <p>필름 이름이 붙은 LUT 19종은 RawTherapee Film Simulation Collection(2015-09-20)에서 왔어요. 제작자는 Pat David, Pavlov Dmitry, Michael Ezra이고 라이선스는 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko" target="_blank" rel="noopener">CC BY-SA 4.0</a>이에요. 원래 배포처는 <a href="https://rawpedia.rawtherapee.com/Film_Simulation" target="_blank" rel="noopener">RawPedia의 Film Simulation 문서</a>이고, 파일은 <a href="https://github.com/cedeber/hald-clut/tree/3b3180f82d4dcea1e6e8c5648473539a910d7f49/HaldCLUT/Film%20Simulation" target="_blank" rel="noopener">cedeber/hald-clut 저장소의 Film Simulation 폴더</a>에서 받았어요. 저장소 첫 화면에는 GPL-3.0이 표시되지만, 이 폴더에 든 RawTherapee 원본 README.txt에 적힌 CC BY-SA 4.0을 따라요.</p>
           <p>바꾼 점: 레벨 12 Hald(144×144×144 격자)를 레벨 8(64×64×64 격자)로 삼선형 보간해 다시 만들었고, 감마 정보가 없는 8비트 PNG로 저장했어요. 바꾼 LUT 파일도 CC BY-SA 4.0으로 배포해요. 자세한 내용은 LUT 파일과 함께 올린 <a href="luts/ATTRIBUTION.txt" target="_blank" rel="noopener">ATTRIBUTION.txt</a>에 적어 두었어요.</p>
           <p class="small">필름 이름은 어떤 필름을 흉내 냈는지 알리기 위한 표기예요. LUT 제작자와 이 앱은 해당 상표를 가진 회사와 관계가 없고, 실제 필름과 같은 색을 보장하지 않아요.</p></div>
         <div><h3>시네마와 컴팩트 필름은 분광 물리 시뮬레이션이에요</h3>
@@ -44,8 +44,14 @@
           <p>Camset 페이지에는 크로스 프로세스와 블리치 바이패스의 색조, 흑백의 토닝 색, 고대비 흑백의 대비 칸이 나오지 않아요. 이 칸이 필요한 네 레시피(Golden Age, Retro Warmth, B&amp;W Silde, B&amp;W Film)는 추정으로 채웠고, 레시피 탭의 출처 상자에 어떤 값을 추정했는지 적어 두었어요. 화이트 밸런스의 Multi-P auto는 자동으로 계산하고, Incand 2는 3050K로 잡았어요(추정).</p></div>
         <div><h3>색 보정풍 룩과 분위기 룩</h3>
           <p>색 보정풍 27개는 캐논이 공개한 LUT Library의 분류별 설명과 예시 사진을 보고, 비슷한 방향의 룩을 이 앱의 Oklab 엔진 값으로 새로 만든 것이에요. 캐논의 LUT 파일, 사진, 글은 하나도 들어 있지 않고, 캐논 카메라나 캐논의 LUT과 같은 색이 나오는 것도 아니에요. 그래서 이름 끝에 풍을 붙였어요. 데이 포 나이트풍 두 가지처럼 몇몇은 휴대폰 사진의 어두운 부분이 뭉개지지 않도록 일부러 덜 어둡게 만들었어요.</p>
-          <p>오리지널에 더한 분위기 룩 6개(가을 교토, 오월의 유럽, 제주 산책, 프로방스 오후, 맑은 날 나들이, 번지는 편지)는 이 앱이 직접 정한 값이에요. 그 장소의 실제 색을 잰 것이 아니라 그런 분위기를 떠올리며 고른 값이에요.</p>
+          <p>오리지널에 더한 분위기 룩 3개(가벼운 산책, 바랜 여름 오후, 맑은 날 나들이)는 이 앱이 직접 정한 값이에요. 그 장소의 실제 색을 잰 것이 아니라 그런 분위기를 떠올리며 고른 값이에요.</p>
           <p class="small">RICOH, GR, Canon, Kodak, Fujifilm을 비롯한 회사와 제품의 이름은 각 회사의 상표예요. 이 앱은 그 회사들, 그리고 Luke Taylor, Camset과 관계가 없고 보증이나 승인을 받지 않았어요.</p></div>
+        <div><h3>이슬필름 대응 필름</h3>
+          <p>필름 전체의 이슬필름 대응 분류는 카메라 앱 이슬필름(2.0.2)의 필름 이름으로 이 앱의 룩을 찾을 수 있게 모아 둔 것이에요. 관계는 세 가지이고, 지금 적용 카드에 함께 적혀요.</p>
+          <p>같은 색 자료(6개): Provence, Faroe, Mykonos, Busan, Split, Prague는 이슬필름이 출처 고지에 밝힌 대로 RawTherapee Film Simulation Collection의 Astia 100F, Velvia 50, Elite Chrome 200, Agfa Vista 200, Polaroid 690, Ilford HP5 Plus 400을 쓴 것이에요. 공개 원본에서 다시 계산한 값이 이슬필름 필름 목록에 적힌 해시와 일치하는 것을 확인했고, 이 앱도 같은 원본으로 만든 LUT을 써요. 격자 크기가 달라서(이슬필름은 한 변 49칸 또는 65칸, 이 앱은 64칸) 아주 작은 차이는 있어요.</p>
+          <p>같은 필름(15개): Jeju, Venezia, Venezia Shade, Marrakech, Marrakech Sun, Burano, Kowloon, Lisbon, Lisbon Eve, Kamakura '89, Dubrov, Okinawa, Havana, Oaxaca, Riviera는 그 이름 뒤에 있는 실제 필름이 같은 이 앱의 필름으로 이어 놓았어요. 예를 들어 Jeju는 Fuji Pro 160S, Venezia는 Vision3 250D, Havana는 Superia X-TRA 400이에요. 이슬필름은 대부분 다른 계산 도구(spektrafilm)와 자체 마감을 쓰고 인화지나 설정이 다른 것도 있어서, 색이 똑같지는 않아요. Okinawa Cine와 Venezia Soft는 각각 Okinawa, Venezia와 같은 필름에 인화지만 달라서 따로 두지 않았어요.</p>
+          <p>분위기 근사(10개): August Kyoto, May Europe, Love Letter, Haya, British, KodaHp, Gustavo, New Orleans, Revora, Fondre는 이슬필름이 직접 만든 색이고 공개 라이선스가 없어요. 그래서 그 앱의 색 자료와 설정 값은 쓰지 않았고, 소개 글과 미리보기 사진의 분위기만 보고 이 앱의 Oklab 엔진 값으로 새로 만들었어요. 이름 끝에 풍을 붙였고 원본과 색이 같지 않아요. 빛 번짐이나 입자처럼 색 대응표에 담기지 않는 느낌은 지금 적용 카드에 적힌 효과 값을 함께 올리면 가까워져요.</p>
+          <p class="small">대응하는 룩이 없는 필름도 있어요. Cheongsa(Velvia 100), 행복한 하루(Astia 100F를 고쳐 만든 색), 인물용 Daily는 넣지 못했어요. 행복한 하루와 가장 가까운 것은 Astia 100F예요. 이슬필름의 색 자료 파일은 암호화되어 있어서 열지 않았고, 이 앱에 들어 있지 않아요. 이슬필름과 그 필름 이름은 해당 개발자의 것이며, 이 앱은 그 개발자와 관계가 없고 보증이나 승인을 받지 않았어요.</p></div>
         <div><h3>오리지널 룩과 색 계산</h3>
           <p class="small">오리지널 룩은 이 앱이 직접 정한 값으로 계산한 LUT이에요. 채도와 색상 계산에는 Björn Ottosson이 공개한 Oklab 색 공간을 썼어요. 선명한 포지티브, 클래식 크롬풍, 클래식 네거풍은 리코나 후지 같은 카메라가 안에서 만드는 디지털 색감의 느낌만 이 엔진으로 근사한 것이고, 그 회사들의 공식 색 설정을 가져온 게 아니에요. 직접 만든 룩과 가져온 LUT은 이 기기 안에서만 처리하고 어디에도 올리지 않아요.</p></div>
       </div>

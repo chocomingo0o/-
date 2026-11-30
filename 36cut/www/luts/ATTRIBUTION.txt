@@ -1,4 +1,4 @@
-필름 시뮬레이션 LUT 18종 출처와 라이선스
+필름 시뮬레이션 LUT 19종 출처와 라이선스
 
 원본: RawTherapee Film Simulation Collection (2015-09-20)
 제작: Pat David, Pavlov Dmitry, Michael Ezra
@@ -6,6 +6,8 @@
 받은 곳: https://github.com/cedeber/hald-clut/tree/3b3180f82d4dcea1e6e8c5648473539a910d7f49/HaldCLUT/Film%20Simulation
   (저장소 첫 화면에는 GPL-3.0이 표시되지만, 이 폴더에 든 RawTherapee 원본 README.txt에 적힌 CC BY-SA 4.0을 따릅니다.)
 라이선스: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.ko)
+
+19번째 필름 Kodak Elite Chrome 200(kodak-elite-chrome-200.png)은 v1.2에서 같은 저장소의 같은 판(3b3180f)에서 더했습니다.
 
 변경 사항
 - 원본 레벨 12 Hald CLUT(144x144x144 격자, 1728x1728 픽셀)를 레벨 8(64x64x64 격자, 512x512 픽셀)로 삼선형 보간해 다시 샘플링함

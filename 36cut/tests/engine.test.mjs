@@ -17,7 +17,7 @@ const V11_HTML = (() => {
   return execFileSync('git', ['-C', ROOT, 'show', '5fb7a14:36cut/www/index.html'], { maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' });
 })();
 const NAMES = ['makeLookFn', 'buildParamLut', 'PARAM_DEFAULT', 'ORIGINALS', 'HALD', 'CATS', 'RC_BASES', 'RECIPE_DEFAULT', 'RC_OPT', 'RC_EXAMPLES', 'rcDefaults', 'rcFull',
-  'recipeToParams', 'recipeToFx', 'recipeToText', 'parseRecipe', 'wbMatrix', 'looks', 'LIB_SRC', 'LIB_RECIPES', 'LIB_LOOKS', 'RC_HLC', 'RC_SHC'];
+  'recipeToParams', 'recipeToFx', 'recipeToText', 'parseRecipe', 'wbMatrix', 'looks', 'LIB_SRC', 'LIB_RECIPES', 'LIB_LOOKS', 'RC_HLC', 'RC_SHC', 'DEW', 'DEW_REL'];
 function loadEngine(html, label) {
   const m = /^[ \t]*'use strict';[ \t]*\r?$/m.exec(html); if (!m) throw new Error(label + ": 'use strict'; 줄이 없어요");
   const from = m.index + m[0].length, to = html.indexOf('/* ================= LUT 파일 읽기 ================= */', from);
@@ -183,7 +183,7 @@ check('레시피 글 읽기 고친 곳: 크로스 프로세스의 토닝 색, �
 check('라이브러리: 개수와 분류, id가 겹치지 않고 정해진 머리말을 씀, 출처와 주소가 있음', () => {
   const R = NEW.LIB_RECIPES, L = NEW.LIB_LOOKS, n = c => R.filter(x => x.cat === c).length, m = c => L.filter(x => x.cat === c).length;
   must(n('gr3') === 22 && n('gr2') === 20 && R.length === 42, `레시피 개수: gr3 ${n('gr3')}, gr2 ${n('gr2')}`);
-  must(m('lutlib') === 27 && m('orig') === 6 && L.length === 33, `룩 개수: lutlib ${m('lutlib')}, orig ${m('orig')}`);
+  must(m('lutlib') === 27 && m('orig') === 3 && m('dew') === 10 && L.length === 40, `룩 개수: lutlib ${m('lutlib')}, orig ${m('orig')}, dew ${m('dew')}`);
   const all = [...NEW.HALD.map(h => h[0]), ...NEW.ORIGINALS.map(o => o.id), ...R.map(x => x.id), ...L.map(x => x.id), ...NEW.RC_EXAMPLES.map(x => x.id)];
   must(new Set(all).size === all.length, 'id가 겹쳐요'); must(NEW.looks.size === all.length, `목록에 올라간 룩 ${NEW.looks.size}개, 표에 있는 것 ${all.length}개`);
   for (const x of R) {
@@ -193,10 +193,14 @@ check('라이브러리: 개수와 분류, id가 겹치지 않고 정해진 머�
     must(x.name && x.sub && x.orig && NEW.RC_BASES[x.r.base], '빈 칸: ' + x.id);
     const l = NEW.looks.get(x.id); must(l.cat === x.cat && l.recipe && l.src && l.src.name === NEW.LIB_SRC[x.src].name && l.src.url === x.url && l.orig === x.orig, '등록: ' + x.id);
   }
-  for (const x of L) { must(x.id.startsWith(x.cat === 'lutlib' ? 'll-' : 'o-mood-'), 'id 머리말: ' + x.id); must(x.cat !== 'lutlib' || x.name.endsWith('풍'), '색 보정풍 이름은 풍으로 끝나야 해요: ' + x.name); must(!NEW.looks.get(x.id).src, x.id + '에 출처가 붙었어요'); }
-  for (const c of ['lutlib', 'gr3', 'gr2', 'orig']) must(NEW.CATS.some(k => k[0] === c), '분류 없음: ' + c);
+  for (const x of L) { must(x.id.startsWith(x.cat === 'lutlib' ? 'll-' : x.cat === 'dew' ? 'dew-' : 'o-mood-'), 'id 머리말: ' + x.id); must(x.cat === 'orig' || x.name.endsWith('풍'), '색 보정풍과 이슬필름 근사의 이름은 풍으로 끝나야 해요: ' + x.name); must(!NEW.looks.get(x.id).src, x.id + '에 출처가 붙었어요'); }
+  for (const c of ['dew', 'lutlib', 'gr3', 'gr2', 'orig']) must(NEW.CATS.some(k => k[0] === c), '분류 없음: ' + c);
+  // 이슬필름 대응표: 가리키는 룩이 모두 있고, 한 룩에 한 번만 나오며, 근사 10개는 모두 표에 있음
+  must(NEW.DEW.length === 31 && new Set(NEW.DEW.map(d => d[0])).size === 31, '대응표 줄 수: ' + NEW.DEW.length);
+  for (const [id, name, rel] of NEW.DEW) { const l = NEW.looks.get(id); must(l && l.dew && l.dew.name === name && l.dew.rel === rel && NEW.DEW_REL[rel], '대응표: ' + id); must((rel === 'style') === (l.cat === 'dew'), '대응 관계와 분류가 어긋나요: ' + id); }
+  must(L.filter(x => x.cat === 'dew').every(x => NEW.DEW.some(d => d[0] === x.id)), '대응표에 없는 근사 룩이 있어요');
   // 목록 순서: 필름, 색 보정풍, GR III, GR II, 오리지널, 레시피 예시
-  const order = [...NEW.looks.values()].map(l => l.cat === 'lutlib' ? 1 : l.cat === 'gr3' ? 2 : l.cat === 'gr2' ? 3 : l.cat === 'orig' ? 4 : l.cat === 'recipe' ? 5 : 0);
+  const order = [...NEW.looks.values()].map(l => l.cat === 'lutlib' || l.cat === 'dew' ? 1 : l.cat === 'gr3' ? 2 : l.cat === 'gr2' ? 3 : l.cat === 'orig' ? 4 : l.cat === 'recipe' ? 5 : 0);
   must(order.every((v, i) => !i || v >= order[i - 1]), '목록 순서가 분류 순서와 달라요');
   return `필름 ${NEW.HALD.length}, 색 보정풍 27, GR III 22, GR II 20, 오리지널 ${NEW.ORIGINALS.length}+6, 레시피 예시 ${NEW.RC_EXAMPLES.length}, 모두 ${all.length}`;
 });
@@ -256,8 +260,8 @@ check('라이브러리 레시피를 레시피 글로 쓴 뒤 다시 읽어도 �
     must(Math.abs(got.recipe.ev - want.ev) <= 0.05 + 1e-9, `${x.name}: 노출 보정`); must(!got.unread.length, `${x.name}: 읽지 못한 줄 ${JSON.stringify(got.unread)}`);
   }
 });
-check('필름 표: 새 필름 14개를 더해 45개, 예전 필름은 그대로, LUT 파일이 모두 512×512 PNG로 있고 표에 없는 파일이 없음', () => {
-  must(NEW.HALD.length === OLD.HALD.length + 14, `필름 ${NEW.HALD.length}개`);
+check('필름 표: 새 필름 15개를 더해 46개, 예전 필름은 그대로, LUT 파일이 모두 512×512 PNG로 있고 표에 없는 파일이 없음', () => {
+  must(NEW.HALD.length === OLD.HALD.length + 15, `필름 ${NEW.HALD.length}개`);
   OLD.HALD.forEach(h => { const n = NEW.HALD.find(x => x[0] === h[0]); must(n && same(n, h), h[0] + '이 바뀌었어요'); });
   for (const [id, name, maker, cat, sub] of NEW.HALD) {
     const f = path.join(ROOT, 'www', 'luts', id + '.png'); must(fs.existsSync(f), '파일 없음: ' + id);
@@ -268,6 +272,7 @@ check('필름 표: 새 필름 14개를 더해 45개, 예전 필름은 그대로,
   const ids = new Set(NEW.HALD.map(h => h[0])); must(onDisk.every(f => ids.has(f)) && onDisk.length === ids.size, '표에 없는 LUT 파일이 있어요: ' + onDisk.filter(f => !ids.has(f)).join(', '));
   const att = fs.readFileSync(path.join(ROOT, 'www', 'luts', 'ATTRIBUTION.txt'), 'utf8');
   for (const [id] of NEW.HALD) if (id.includes('/')) must(att.includes(id.split('/')[1] + '.png'), 'ATTRIBUTION.txt에 없는 파일: ' + id);
+  must(att.includes('kodak-elite-chrome-200.png') && att.includes('19종'), 'ATTRIBUTION.txt에 Elite Chrome 200이 없어요');
 });
 check('글 규칙: 라이브러리와 필름 표의 한국어 글에 가운뎃점과 줄표가 없음', () => {
   const bad = /[\u00B7\u318D\u2014\u2013]/;   // 가운뎃점 두 가지와 긴 줄표, 짧은 줄표

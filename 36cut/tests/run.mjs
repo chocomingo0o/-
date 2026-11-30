@@ -1279,8 +1279,8 @@ if (want('library')) {
   await check('필름 전체: 색 보정풍, GR III 레시피, GR II 레시피 분류가 생기고 개수가 맞음, 새 필름이 불러와져 그려짐', async () => {
     await openFilms();
     const count = async cat => { await page.click(`#cats .cat[data-cat="${cat}"]`); await settle(page, 200); return page.locator('#films .film[data-id]').count(); };
-    const n = {}; for (const c of ['lutlib', 'gr3', 'gr2', 'orig', 'cinema', 'neg', 'bw']) n[c] = await count(c);
-    must(n.lutlib === 27 && n.gr3 === 22 && n.gr2 === 20 && n.orig === 16 && n.cinema === 13 && n.neg === 16 && n.bw === 4, JSON.stringify(n));
+    const n = {}; for (const c of ['dew', 'lutlib', 'gr3', 'gr2', 'orig', 'cinema', 'neg', 'bw', 'slide']) n[c] = await count(c);
+    must(n.lutlib === 27 && n.gr3 === 22 && n.gr2 === 20 && n.orig === 13 && n.cinema === 13 && n.neg === 16 && n.bw === 4 && n.dew === 31 && n.slide === 5, JSON.stringify(n));
     const order = await page.evaluate(() => [...document.querySelectorAll('#cats .cat')].map(b => b.dataset.cat).join(' '));
     must(/cinema compact lutlib gr3 gr2 orig recipe/.test(order), '분류 순서: ' + order);
     for (const c of ['lutlib', 'gr3', 'gr2']) {
@@ -1298,7 +1298,7 @@ if (want('library')) {
     await pickInGrid('lutlib', 'll-teal-orange'); await waitHashChange(page, h3);
     const h4 = await viewHash(page);
     await pickInGrid('orig', 'o-mood-jeju-walk'); await waitHashChange(page, h4);
-    must((await page.locator('#filmNowName').innerText()) === '제주 산책', '필름 이름 줄');
+    must((await page.locator('#filmNowName').innerText()) === '가벼운 산책', '필름 이름 줄');
     must(!(await page.locator('#filmNote').innerText()).includes('출처'), '출처가 없는 룩에 출처가 보여요');
     await clean(page, errors);
     return `색 보정풍 ${n.lutlib}, GR III ${n.gr3}, GR II ${n.gr2}, 오리지널 ${n.orig}, 시네마 ${n.cinema}, 컬러 네거티브 ${n.neg}, 흑백 ${n.bw}`;

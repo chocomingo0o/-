@@ -54,7 +54,8 @@ const LIB_RECIPES = [
 ];
 // 이 앱이 정한 값으로 계산하는 룩. 바깥 자료(파일, 사진, 글)는 들어 있지 않다
 //  - lutlib(색 보정풍): 캐논 LUT Library의 분류별 공개 설명과 예시 사진을 보고 이 엔진의 값으로 새로 만든 룩 27개
-//  - orig(o-mood-): 여행 사진에 쓰기 좋은 잔잔한 분위기 룩 6개
+//  - orig(o-mood-): 여행 사진에 쓰기 좋은 잔잔한 분위기 룩 3개
+//  - dew(dew-): 이슬필름의 자체 제작 필름 10종을, 그 앱의 색 자료 없이 소개 글과 미리보기 사진의 분위기만 따라 새로 만든 근사. tip은 함께 쓰면 좋은 효과
 const LIB_LOOKS = [
   { id: 'll-black-and-white', name: '블랙 앤 화이트풍', cat: 'lutlib', sub: '또렷한 대비와 자연스러운 계조의 흑백', p: { mono: true, contrast: 0.2, key: 0.15, hlCon: -0.25 } },
   { id: 'll-black-and-white-soft', name: '블랙 앤 화이트 소프트풍', cat: 'lutlib', sub: '피부가 밝고 대비가 순한 부드러운 흑백', p: { mono: true, filter: 'yellow', contrast: -0.1, key: 0.25, fade: 0.1 } },
@@ -83,11 +84,17 @@ const LIB_LOOKS = [
   { id: 'll-golden-hour', name: '골든 아워풍', cat: 'lutlib', sub: '화면 전체를 덮는 짙은 황금빛 석양', p: { sat: -0.67, warmth: 0.2, tone: 0.54, toneWarm: 33, hiHue: 73, hiAmt: 2.2, key: -0.4, fade: 0.2, contrast: -0.2 } },
   { id: 'll-summer-day', name: '서머 데이풍', cat: 'lutlib', sub: '선명한 색과 또렷한 대비의 한여름 낮', p: { contrast: 0.33, sat: 0.3, tone: -0.27, toneCool: 190, fade: 0.05, key: -0.15, shHue: 265, shAmt: 0.2 } },
   { id: 'll-warm-afternoon', name: '웜 애프터눈풍', cat: 'lutlib', sub: '노란 햇빛이 밝은 부분에 스미는 오후', p: { contrast: -0.05, hiHue: 103, hiAmt: 0.6, key: -0.04, sat: -0.2, warmth: 0.2 } },
-  { id: 'o-mood-kyoto-autumn', name: '가을 교토', cat: 'orig', sub: '서늘하게 가라앉은 늦가을 해 질 녘, 살짝 뜬 검정', p: { contrast: -0.1, fade: 0.45, sat: -0.28, warmth: -0.2, shHue: 240, shAmt: 0.45, hiHue: 75, hiAmt: 0.12, key: -0.1, hs: [[45, 35, 0.2]] } },
-  { id: 'o-mood-may-europe', name: '오월의 유럽', cat: 'orig', sub: '순한 대비의 연한 초록과 따뜻하게 번진 햇빛', p: { contrast: -0.15, fade: 0.25, sat: -0.04, warmth: 0.14, green: -0.22, hiHue: 72, hiAmt: 0.3, shLift: 0.2, hs: [[130, 35, 0.18]] } },
-  { id: 'o-mood-jeju-walk', name: '제주 산책', cat: 'orig', sub: '밝고 깨끗한 여행 색, 맑은 파랑', p: { key: 0.2, contrast: 0.05, fade: 0.15, sat: 0.05, warmth: -0.08, shLift: 0.15, hiHue: 215, hiAmt: 0.08, hs: [[250, 40, 0.25]], hh: [[250, 40, -8]] } },
-  { id: 'o-mood-provence-afternoon', name: '프로방스 오후', cat: 'orig', sub: '따뜻하고 부드럽게 바랜 오후, 파스텔빛 빨강과 노랑', p: { contrast: -0.22, fade: 0.55, sat: -0.12, warmth: 0.45, key: 0.14, hiHue: 85, hiAmt: 0.3, shHue: 320, shAmt: 0.15, hs: [[30, 30, -0.25], [100, 30, -0.2]] } },
+  { id: 'o-mood-jeju-walk', name: '가벼운 산책', cat: 'orig', sub: '밝고 깨끗한 여행 색, 맑은 파랑', p: { key: 0.2, contrast: 0.05, fade: 0.15, sat: 0.05, warmth: -0.08, shLift: 0.15, hiHue: 215, hiAmt: 0.08, hs: [[250, 40, 0.25]], hh: [[250, 40, -8]] } },
+  { id: 'o-mood-provence-afternoon', name: '바랜 여름 오후', cat: 'orig', sub: '따뜻하고 부드럽게 바랜 오후, 파스텔빛 빨강과 노랑', p: { contrast: -0.22, fade: 0.55, sat: -0.12, warmth: 0.45, key: 0.14, hiHue: 85, hiAmt: 0.3, shHue: 320, shAmt: 0.15, hs: [[30, 30, -0.25], [100, 30, -0.2]] } },
   { id: 'o-mood-sunny-outing', name: '맑은 날 나들이', cat: 'orig', sub: '밝고 또렷한 색, 짙은 파란 하늘과 따뜻한 나뭇잎', p: { contrast: 0.25, sat: 0.18, key: 0.1, warmth: 0.08, green: -0.25, shHue: 250, shAmt: 0.1, hs: [[255, 40, 0.3]] } },
-  { id: 'o-mood-soft-letter', name: '번지는 편지', cat: 'orig', sub: '낮은 대비와 은은하게 따뜻한 밝은 부분. 빛 번짐은 효과 탭의 확산으로 더해요', p: { contrast: -0.3, fade: 0.35, key: 0.25, hlCon: -0.3, shLift: 0.3, sat: -0.18, warmth: 0.06, hiHue: 55, hiAmt: 0.45 } }
+  { id: 'dew-august-kyoto', name: 'August Kyoto풍', cat: 'dew', sub: '서늘한 그림자와 차분히 가라앉은 늦가을 색 근사', p: { contrast: -0.08, fade: 0.55, sat: -0.34, warmth: -0.14, green: -0.12, shHue: 235, shAmt: 0.55, key: -0.08, hlCon: -0.2, hs: [[55, 30, 0.3], [140, 40, -0.25]] }, tip: '효과 탭의 입자 양 45%' },
+  { id: 'dew-may-europe', name: 'May Europe풍', cat: 'dew', sub: '노란빛 도는 싱그러운 초록과 따뜻한 햇살 근사', p: { contrast: 0.1, fade: 0.25, sat: 0.08, warmth: 0.2, green: -0.22, hiHue: 45, hiAmt: 0.18, hs: [[125, 35, 0.2]] } },
+  { id: 'dew-love-letter', name: 'Love Letter풍', cat: 'dew', sub: '창백한 푸른 흰색에 붉은색만 은은한 겨울빛 근사', p: { contrast: -0.12, fade: 0.3, sat: -0.42, tone: -0.12, toneCool: 262, hiHue: 285, hiAmt: 0.22, key: 0.08, hs: [[25, 25, 0.6], [138, 45, -0.3]] }, tip: '효과 탭의 확산 25%' },
+  { id: 'dew-haya', name: 'Haya풍', cat: 'dew', sub: '뿌옇게 뜬 검정과 옅은 색의 옛 카메라 느낌 근사', p: { contrast: -0.25, fade: 0.9, sat: -0.4, shHue: 55, shAmt: 0.4, hiHue: 280, hiAmt: 0.12, key: 0.15, shLift: 0.25 }, tip: '효과 탭의 확산 30%' },
+  { id: 'dew-british', name: 'British풍', cat: 'dew', sub: '밝게 뜬 흰색과 노란 온기의 옛 캠코더 느낌 근사', p: { contrast: 0.22, sat: -0.1, warmth: 0.3, hiHue: 80, hiAmt: 0.1, key: 0.25, hlCon: 0.2 }, tip: '효과 탭의 확산 40%' },
+  { id: 'dew-kodahp', name: 'KodaHp풍', cat: 'dew', sub: '따뜻한 그림자와 옅은 분홍빛의 부드러운 인물 색 근사', p: { contrast: -0.05, fade: 0.6, sat: 0.02, warmth: 0.18, shHue: 68, shAmt: 0.5, hiHue: 330, hiAmt: 0.16, shLift: 0.12, green: -0.15, hs: [[355, 40, 0.25], [140, 35, -0.15]] }, tip: '효과 탭의 확산 30%' },
+  { id: 'dew-gustavo', name: 'Gustavo풍', cat: 'dew', sub: '가라앉은 초록과 누런 오후 빛의 바랜 색 근사', p: { contrast: 0.18, fade: 0.4, sat: -0.14, cross: -0.28, tone: 0.22, toneWarm: 90, shHue: 35, shAmt: 0.2, hlCon: -0.1, hs: [[128, 40, -0.32], [215, 35, 0.2]], hh: [[255, 40, -10]] }, tip: '효과 탭의 입자 양 40%' },
+  { id: 'dew-new-orleans', name: 'New Orleans풍', cat: 'dew', sub: '밝은 중간 톤과 청록 물빛, 선명한 주황 근사', p: { contrast: 0.12, fade: 0.3, warmth: 0.1, key: 0.12, shLift: 0.25, shHue: 210, shAmt: 0.1, green: 0.2, hs: [[36, 28, 0.26], [142, 35, -0.2], [215, 35, 0.2]], hh: [[250, 45, -12]] } },
+  { id: 'dew-revora', name: 'Revora풍', cat: 'dew', sub: '깨끗한 흰색과 또렷한 빨강의 산뜻한 색 근사', p: { contrast: 0.24, sat: 0.1, green: -0.14, shHue: 260, shAmt: 0.14, hs: [[28, 20, 0.26], [250, 40, 0.15]] } },
+  { id: 'dew-fondre', name: 'Fondre풍', cat: 'dew', sub: '크림빛 흰색과 맑은 파랑의 바닷가 오후 근사', p: { contrast: -0.1, fade: 0.6, shHue: 60, shAmt: 0.45, tone: 0.08, toneWarm: 95, hiHue: 95, hiAmt: 0.1, hlCon: -0.25, hs: [[108, 22, -0.22], [60, 25, 0.15], [240, 40, 0.2]] } }
 ];
-

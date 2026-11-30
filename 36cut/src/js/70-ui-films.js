@@ -31,7 +31,7 @@ function filmItem(l, withSub) {
   const el = document.createElement('div'); el.className = 'film'; el.dataset.id = l.id;
   const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'film-pick';
   const cv = document.createElement('canvas'); cv.width = 192; cv.height = 128;
-  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = l.name;
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = withSub && state.cat === 'dew' && l.dew ? l.dew.name : l.name;   // 이슬필름 대응에서는 그 앱의 필름 이름으로 보여 줌
   pick.append(cv, nm);
   if (withSub) { const sub = document.createElement('span'); sub.className = 'sub'; pick.appendChild(sub); }
   el.appendChild(pick);
@@ -71,7 +71,7 @@ function fillFilms(box, list, withSub) {
 /* ---- 그리기 ---- */
 function renderCats() {
   const box = $('#cats'); box.textContent = '';
-  const count = {}; for (const l of looks.values()) count[l.cat] = (count[l.cat] || 0) + 1;
+  const count = {}; for (const l of looks.values()) { count[l.cat] = (count[l.cat] || 0) + 1; if (l.dew && l.cat !== 'dew') count.dew = (count.dew || 0) + 1; }
   const known = new Set(CATS.map(c => c[0]));
   const list = [...CATS, ...Object.keys(count).filter(c => !known.has(c)).map(c => [c, c])];   // 목록에 없는 분류가 와도 칩을 만들어 줌
   for (const [id, name] of list) {
@@ -91,6 +91,7 @@ function renderStrip() {
 }
 function gridLooks() {
   if (state.cat === 'fav') return favLooks();
+  if (state.cat === 'dew') return DEW.map(d => looks.get(d[0])).filter(Boolean);   // 이슬필름 대응표 순서대로
   return [...looks.values()].filter(l => state.cat === 'all' || l.cat === state.cat);
 }
 function renderGrid() {
@@ -119,7 +120,7 @@ function updateFilmItem(el, l) {
   pick.setAttribute('aria-pressed', String(on));
   el.classList.toggle('err', l.status === 'error');
   const sub = pick.querySelector('.sub');
-  if (sub) sub.textContent = l.status === 'error' ? '불러오기 실패' : l.status === 'loading' ? '불러오는 중' : l.kind === 'hald' ? l.maker : l.sub;
+  if (sub) sub.textContent = l.status === 'error' ? '불러오기 실패' : l.status === 'loading' ? '불러오는 중' : state.cat === 'dew' && l.dew && filmsEl.contains(el) ? (l.dew.rel === 'style' ? DEW_REL.style : `${l.name}, ${DEW_REL[l.dew.rel]}`) : l.kind === 'hald' ? l.maker : l.sub;
   pick.title = l.status === 'error' ? '불러오지 못했어요. 누르면 다시 불러와요.' : (l.sub || '');
   const fav = el.querySelector('.film-fav');
   if (fav) { const f = isFav(l.id); fav.setAttribute('aria-pressed', String(f)); fav.setAttribute('aria-label', `${l.name} ${f ? '즐겨찾기에서 빼기' : '즐겨찾기에 추가'}`); }
@@ -145,6 +146,8 @@ function updateFilmNow() {
   add('nowname', l.kind === 'hald' ? `${l.maker} ${l.name} 시뮬레이션` : l.name);
   if (l.sub) add('nowdesc', l.sub);
   const src = lookSrcName(l); if (src) add('nowsrc', `출처: ${src}`);
+  if (l.dew) add('nowsrc', `이슬필름 대응: ${l.dew.name} (${DEW_REL[l.dew.rel]})`);
+  if (l.tip) add('nowsrc', `함께 쓰면 좋아요: ${l.tip}`);
   note.disabled = false;   // 누르면 그 필름이 있는 분류로 가서 그 자리까지 내려가 줌
 }
 function updateLoadState() {   // 불러오지 못한 필름이 있을 때만 알림
@@ -199,7 +202,7 @@ function bindFilmUI() {
   });
   $('#filmNote').addEventListener('click', () => {
     const l = looks.get(state.lookId); if (!l) return;
-    if (state.cat !== l.cat && state.cat !== 'all' && !(state.cat === 'fav' && isFav(l.id))) { state.cat = l.cat; renderCats(); renderGrid(); }
+    if (state.cat !== l.cat && state.cat !== 'all' && !(state.cat === 'fav' && isFav(l.id)) && !(state.cat === 'dew' && l.dew)) { state.cat = l.cat; renderCats(); renderGrid(); }
     revealInGrid(l.id);
   });
   $('#btnLutImport').addEventListener('click', () => $('#lutInput').click());

@@ -843,7 +843,7 @@ body.typing .bsheet{top:calc(10px + clamp(120px,22vh,340px) + 8px)}
           <p>LUT은 픽셀의 위치나 둘레 픽셀과 상관없이 그 픽셀의 색만 보고 출력 색을 정해요. 할레이션과 확산은 둘레의 밝은 빛을 모아야 하고, 비네팅과 빛샘은 위치에 따라 세기가 달라요. 그래서 이런 효과는 LUT과 따로 계산해요.</p></div>
         <hr class="divider">
         <div><h3>필름 시뮬레이션 LUT 출처</h3>
-          <p>필름 이름이 붙은 LUT 18종은 RawTherapee Film Simulation Collection(2015-09-20)에서 왔어요. 제작자는 Pat David, Pavlov Dmitry, Michael Ezra이고 라이선스는 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko" target="_blank" rel="noopener">CC BY-SA 4.0</a>이에요. 원래 배포처는 <a href="https://rawpedia.rawtherapee.com/Film_Simulation" target="_blank" rel="noopener">RawPedia의 Film Simulation 문서</a>이고, 파일은 <a href="https://github.com/cedeber/hald-clut/tree/3b3180f82d4dcea1e6e8c5648473539a910d7f49/HaldCLUT/Film%20Simulation" target="_blank" rel="noopener">cedeber/hald-clut 저장소의 Film Simulation 폴더</a>에서 받았어요. 저장소 첫 화면에는 GPL-3.0이 표시되지만, 이 폴더에 든 RawTherapee 원본 README.txt에 적힌 CC BY-SA 4.0을 따라요.</p>
+          <p>필름 이름이 붙은 LUT 19종은 RawTherapee Film Simulation Collection(2015-09-20)에서 왔어요. 제작자는 Pat David, Pavlov Dmitry, Michael Ezra이고 라이선스는 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko" target="_blank" rel="noopener">CC BY-SA 4.0</a>이에요. 원래 배포처는 <a href="https://rawpedia.rawtherapee.com/Film_Simulation" target="_blank" rel="noopener">RawPedia의 Film Simulation 문서</a>이고, 파일은 <a href="https://github.com/cedeber/hald-clut/tree/3b3180f82d4dcea1e6e8c5648473539a910d7f49/HaldCLUT/Film%20Simulation" target="_blank" rel="noopener">cedeber/hald-clut 저장소의 Film Simulation 폴더</a>에서 받았어요. 저장소 첫 화면에는 GPL-3.0이 표시되지만, 이 폴더에 든 RawTherapee 원본 README.txt에 적힌 CC BY-SA 4.0을 따라요.</p>
           <p>바꾼 점: 레벨 12 Hald(144×144×144 격자)를 레벨 8(64×64×64 격자)로 삼선형 보간해 다시 만들었고, 감마 정보가 없는 8비트 PNG로 저장했어요. 바꾼 LUT 파일도 CC BY-SA 4.0으로 배포해요. 자세한 내용은 LUT 파일과 함께 올린 <a href="luts/ATTRIBUTION.txt" target="_blank" rel="noopener">ATTRIBUTION.txt</a>에 적어 두었어요.</p>
           <p class="small">필름 이름은 어떤 필름을 흉내 냈는지 알리기 위한 표기예요. LUT 제작자와 이 앱은 해당 상표를 가진 회사와 관계가 없고, 실제 필름과 같은 색을 보장하지 않아요.</p></div>
         <div><h3>시네마와 컴팩트 필름은 분광 물리 시뮬레이션이에요</h3>
@@ -869,8 +869,14 @@ body.typing .bsheet{top:calc(10px + clamp(120px,22vh,340px) + 8px)}
           <p>Camset 페이지에는 크로스 프로세스와 블리치 바이패스의 색조, 흑백의 토닝 색, 고대비 흑백의 대비 칸이 나오지 않아요. 이 칸이 필요한 네 레시피(Golden Age, Retro Warmth, B&amp;W Silde, B&amp;W Film)는 추정으로 채웠고, 레시피 탭의 출처 상자에 어떤 값을 추정했는지 적어 두었어요. 화이트 밸런스의 Multi-P auto는 자동으로 계산하고, Incand 2는 3050K로 잡았어요(추정).</p></div>
         <div><h3>색 보정풍 룩과 분위기 룩</h3>
           <p>색 보정풍 27개는 캐논이 공개한 LUT Library의 분류별 설명과 예시 사진을 보고, 비슷한 방향의 룩을 이 앱의 Oklab 엔진 값으로 새로 만든 것이에요. 캐논의 LUT 파일, 사진, 글은 하나도 들어 있지 않고, 캐논 카메라나 캐논의 LUT과 같은 색이 나오는 것도 아니에요. 그래서 이름 끝에 풍을 붙였어요. 데이 포 나이트풍 두 가지처럼 몇몇은 휴대폰 사진의 어두운 부분이 뭉개지지 않도록 일부러 덜 어둡게 만들었어요.</p>
-          <p>오리지널에 더한 분위기 룩 6개(가을 교토, 오월의 유럽, 제주 산책, 프로방스 오후, 맑은 날 나들이, 번지는 편지)는 이 앱이 직접 정한 값이에요. 그 장소의 실제 색을 잰 것이 아니라 그런 분위기를 떠올리며 고른 값이에요.</p>
+          <p>오리지널에 더한 분위기 룩 3개(가벼운 산책, 바랜 여름 오후, 맑은 날 나들이)는 이 앱이 직접 정한 값이에요. 그 장소의 실제 색을 잰 것이 아니라 그런 분위기를 떠올리며 고른 값이에요.</p>
           <p class="small">RICOH, GR, Canon, Kodak, Fujifilm을 비롯한 회사와 제품의 이름은 각 회사의 상표예요. 이 앱은 그 회사들, 그리고 Luke Taylor, Camset과 관계가 없고 보증이나 승인을 받지 않았어요.</p></div>
+        <div><h3>이슬필름 대응 필름</h3>
+          <p>필름 전체의 이슬필름 대응 분류는 카메라 앱 이슬필름(2.0.2)의 필름 이름으로 이 앱의 룩을 찾을 수 있게 모아 둔 것이에요. 관계는 세 가지이고, 지금 적용 카드에 함께 적혀요.</p>
+          <p>같은 색 자료(6개): Provence, Faroe, Mykonos, Busan, Split, Prague는 이슬필름이 출처 고지에 밝힌 대로 RawTherapee Film Simulation Collection의 Astia 100F, Velvia 50, Elite Chrome 200, Agfa Vista 200, Polaroid 690, Ilford HP5 Plus 400을 쓴 것이에요. 공개 원본에서 다시 계산한 값이 이슬필름 필름 목록에 적힌 해시와 일치하는 것을 확인했고, 이 앱도 같은 원본으로 만든 LUT을 써요. 격자 크기가 달라서(이슬필름은 한 변 49칸 또는 65칸, 이 앱은 64칸) 아주 작은 차이는 있어요.</p>
+          <p>같은 필름(15개): Jeju, Venezia, Venezia Shade, Marrakech, Marrakech Sun, Burano, Kowloon, Lisbon, Lisbon Eve, Kamakura '89, Dubrov, Okinawa, Havana, Oaxaca, Riviera는 그 이름 뒤에 있는 실제 필름이 같은 이 앱의 필름으로 이어 놓았어요. 예를 들어 Jeju는 Fuji Pro 160S, Venezia는 Vision3 250D, Havana는 Superia X-TRA 400이에요. 이슬필름은 대부분 다른 계산 도구(spektrafilm)와 자체 마감을 쓰고 인화지나 설정이 다른 것도 있어서, 색이 똑같지는 않아요. Okinawa Cine와 Venezia Soft는 각각 Okinawa, Venezia와 같은 필름에 인화지만 달라서 따로 두지 않았어요.</p>
+          <p>분위기 근사(10개): August Kyoto, May Europe, Love Letter, Haya, British, KodaHp, Gustavo, New Orleans, Revora, Fondre는 이슬필름이 직접 만든 색이고 공개 라이선스가 없어요. 그래서 그 앱의 색 자료와 설정 값은 쓰지 않았고, 소개 글과 미리보기 사진의 분위기만 보고 이 앱의 Oklab 엔진 값으로 새로 만들었어요. 이름 끝에 풍을 붙였고 원본과 색이 같지 않아요. 빛 번짐이나 입자처럼 색 대응표에 담기지 않는 느낌은 지금 적용 카드에 적힌 효과 값을 함께 올리면 가까워져요.</p>
+          <p class="small">대응하는 룩이 없는 필름도 있어요. Cheongsa(Velvia 100), 행복한 하루(Astia 100F를 고쳐 만든 색), 인물용 Daily는 넣지 못했어요. 행복한 하루와 가장 가까운 것은 Astia 100F예요. 이슬필름의 색 자료 파일은 암호화되어 있어서 열지 않았고, 이 앱에 들어 있지 않아요. 이슬필름과 그 필름 이름은 해당 개발자의 것이며, 이 앱은 그 개발자와 관계가 없고 보증이나 승인을 받지 않았어요.</p></div>
         <div><h3>오리지널 룩과 색 계산</h3>
           <p class="small">오리지널 룩은 이 앱이 직접 정한 값으로 계산한 LUT이에요. 채도와 색상 계산에는 Björn Ottosson이 공개한 Oklab 색 공간을 썼어요. 선명한 포지티브, 클래식 크롬풍, 클래식 네거풍은 리코나 후지 같은 카메라가 안에서 만드는 디지털 색감의 느낌만 이 엔진으로 근사한 것이고, 그 회사들의 공식 색 설정을 가져온 게 아니에요. 직접 만든 룩과 가져온 LUT은 이 기기 안에서만 처리하고 어디에도 올리지 않아요.</p></div>
       </div>
@@ -1003,7 +1009,7 @@ function fillIcons(root = document) { $$('[data-icon]', root).forEach(e => { e.i
 /* ================= 필름 목록 ================= */
 // fav(즐겨찾기)는 별을 누른 룩을 모아 보여 주는 가상 분류. 룩이 하나도 없는 분류의 칩은 화면에 내보내지 않음(즐겨찾기와 전체는 늘 보임)
 const CATS = [
-  ['fav', '즐겨찾기'], ['all', '전체'], ['neg', '컬러 네거티브'], ['slide', '슬라이드'], ['instant', '인스턴트'], ['bw', '흑백'],
+  ['fav', '즐겨찾기'], ['all', '전체'], ['dew', '이슬필름 대응'], ['neg', '컬러 네거티브'], ['slide', '슬라이드'], ['instant', '인스턴트'], ['bw', '흑백'],
   ['cross', '크로스 프로세스'], ['cinema', '시네마'], ['compact', '컴팩트'], ['lutlib', '색 보정풍'], ['gr3', 'GR III 레시피'], ['gr2', 'GR II 레시피'],
   ['orig', '오리지널'], ['recipe', '내 레시피'], ['import', '가져온 LUT']
 ];
@@ -1020,6 +1026,7 @@ const HALD = [
   ['fuji-provia-100f', 'Provia 100F', 'Fuji', 'slide', '색을 비교적 중립으로 표현하는 슬라이드 필름'],
   ['fuji-astia-100f', 'Astia 100F', 'Fuji', 'slide', '대비를 낮춰 피부를 부드럽게 표현하는 슬라이드 필름'],
   ['kodak-kodachrome-64', 'Kodachrome 64', 'Kodak', 'slide', '발색제가 필름이 아니라 현상액에 들어 있어서 현상하면서 층마다 염료가 생기는 슬라이드 필름'],
+  ['kodak-elite-chrome-200', 'Elite Chrome 200', 'Kodak', 'slide', '맑고 산뜻한 색의 소비자용 ISO 200 슬라이드 필름'],
   ['fuji-fp-100c-3', 'FP-100C', 'Fuji', 'instant', '현상이 끝나면 사진(양화)과 음화를 서로 떼어 내는 방식의 인스턴트 필름'],
   ['polaroid-690-3', 'Polaroid 690', 'Polaroid', 'instant', '폴라로이드 인스턴트 필름'],
   ['polaroid-time-zero-expired-4', 'Time Zero 만료', 'Polaroid', 'instant', '유효 기간이 지난 Time Zero 필름 느낌'],
@@ -1072,7 +1079,23 @@ const ORIGINALS = [
   { id: 'o-chrome', name: '클래식 크롬풍', sub: '채도를 낮춘 다큐멘터리풍 디지털 색 느낌 근사', p: { sat: -.32, contrast: .12, warmth: -.06, shHue: 150, shAmt: .18, fade: .1 } },
   { id: 'o-classicneg', name: '클래식 네거풍', sub: '호박빛 밝은 부분과 청록 그림자의 디지털 색 느낌 근사', p: { cross: .3, warmth: .18, sat: -.05, contrast: .15, hiHue: 60, hiAmt: .22, shHue: 210, shAmt: .28 } }
 ];
-
+// 이슬필름(DewFilm) 2.0.2의 필름과 이 앱 룩의 대응: [이 앱 룩 id, 이슬필름 이름, 관계]
+//  same: 이슬필름이 스스로 밝힌 공개 원본(CC BY-SA 4.0 Hald 필름 모음)과 같은 색 자료. 원본에서 다시 만든 값이 이슬필름 목록의 해시와 일치함
+//  stock: 같은 필름(과 비슷한 인화지)을 이 앱이 쓰는 공개 도구로 계산한 것. 이슬필름은 다른 도구와 자체 마감을 써서 색이 같지 않음
+//  style: 이슬필름의 색 자료 없이 소개 글과 미리보기 사진의 분위기만 따라 새로 만든 근사(18-library.js의 dew- 룩)
+const DEW = [
+  ['fuji-astia-100f', 'Provence', 'same'], ['fuji-velvia-50', 'Faroe', 'same'], ['kodak-elite-chrome-200', 'Mykonos', 'same'],
+  ['agfa-vista-200', 'Busan', 'same'], ['polaroid-690-3', 'Split', 'same'], ['ilford-hp5-plus-400', 'Prague', 'same'],
+  ['extra/pro-160s', 'Jeju', 'stock'], ['cinema/vision3-250d', 'Venezia', 'stock'], ['cinema/vision3-50d', 'Venezia Shade', 'stock'],
+  ['cinema/gold-200', 'Marrakech', 'stock'], ['extra/gold-200-premier', 'Marrakech Sun', 'stock'], ['extra/ektar-100-print', 'Burano', 'stock'],
+  ['cinema/vision3-500t', 'Kowloon', 'stock'], ['kodak-portra-160-nc-2', 'Lisbon', 'stock'], ['kodak-portra-800-2', 'Lisbon Eve', 'stock'],
+  ['cinema/fuji-eterna-500t', "Kamakura '89", 'stock'], ['cinema/exr-5248', 'Dubrov', 'stock'], ['cinema/fuji-c200', 'Okinawa', 'stock'],
+  ['extra/xtra-400', 'Havana', 'stock'], ['extra/ultramax-400', 'Oaxaca', 'stock'], ['kodak-kodachrome-64', 'Riviera', 'stock'],
+  ['dew-august-kyoto', 'August Kyoto', 'style'], ['dew-may-europe', 'May Europe', 'style'], ['dew-love-letter', 'Love Letter', 'style'],
+  ['dew-haya', 'Haya', 'style'], ['dew-british', 'British', 'style'], ['dew-kodahp', 'KodaHp', 'style'], ['dew-gustavo', 'Gustavo', 'style'],
+  ['dew-new-orleans', 'New Orleans', 'style'], ['dew-revora', 'Revora', 'style'], ['dew-fondre', 'Fondre', 'style']
+];
+const DEW_REL = { same: '같은 색 자료', stock: '같은 필름, 색은 조금 달라요', style: '분위기만 따라 만든 근사' };
 /* ================= 저장소(이 기기에만) ================= */
 const store = {
   get(k, d) { try { const v = localStorage.getItem('film36.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -1116,7 +1139,7 @@ function addLook(l) { looks.set(l.id, { status: 'idle', lut: null, thumbDirty: t
 // 레시피는 레시피 엔진의 표(RC_BASES 등)가 준비된 뒤에야 계산할 수 있어서, 30-recipe-engine.js 끝에서 이 함수를 부른다
 function registerLooks() {
   HALD.forEach(([id, name, maker, cat, sub]) => addLook({ id, name, maker, cat, sub, kind: 'hald', file: 'luts/' + id + '.png' }));
-  const lib = l => addLook({ id: l.id, name: l.name, cat: l.cat, sub: l.sub, kind: 'param', params: { ...PARAM_DEFAULT, ...l.p } });
+  const lib = l => addLook({ id: l.id, name: l.name, cat: l.cat, sub: l.sub, kind: 'param', params: { ...PARAM_DEFAULT, ...l.p }, tip: l.tip || '' });
   LIB_LOOKS.filter(l => l.cat !== 'orig').forEach(lib);
   for (const cat of ['gr3', 'gr2']) LIB_RECIPES.filter(e => e.cat === cat).forEach(e => {
     const recipe = rcFull(e.r), s = LIB_SRC[e.src];
@@ -1126,6 +1149,7 @@ function registerLooks() {
   ORIGINALS.forEach(o => addLook({ id: o.id, name: o.name, cat: 'orig', sub: o.sub, kind: 'param', params: { ...PARAM_DEFAULT, ...o.p } }));
   LIB_LOOKS.filter(l => l.cat === 'orig').forEach(lib);
   store.get('myLooks', []).forEach(m => { if (m && m.id && m.params) addLook({ id: m.id, name: m.name, cat: 'orig', sub: '내가 만든 룩', kind: 'param', params: { ...PARAM_DEFAULT, ...m.params }, mine: true }); });
+  for (const [id, name, rel] of DEW) { const l = looks.get(id); if (l) l.dew = { name, rel }; }   // 이슬필름 대응 표시
 }
 
 /* ================= 필름 라이브러리: 출처가 있는 레시피와 이 앱의 룩 ================= */
@@ -1184,7 +1208,8 @@ const LIB_RECIPES = [
 ];
 // 이 앱이 정한 값으로 계산하는 룩. 바깥 자료(파일, 사진, 글)는 들어 있지 않다
 //  - lutlib(색 보정풍): 캐논 LUT Library의 분류별 공개 설명과 예시 사진을 보고 이 엔진의 값으로 새로 만든 룩 27개
-//  - orig(o-mood-): 여행 사진에 쓰기 좋은 잔잔한 분위기 룩 6개
+//  - orig(o-mood-): 여행 사진에 쓰기 좋은 잔잔한 분위기 룩 3개
+//  - dew(dew-): 이슬필름의 자체 제작 필름 10종을, 그 앱의 색 자료 없이 소개 글과 미리보기 사진의 분위기만 따라 새로 만든 근사. tip은 함께 쓰면 좋은 효과
 const LIB_LOOKS = [
   { id: 'll-black-and-white', name: '블랙 앤 화이트풍', cat: 'lutlib', sub: '또렷한 대비와 자연스러운 계조의 흑백', p: { mono: true, contrast: 0.2, key: 0.15, hlCon: -0.25 } },
   { id: 'll-black-and-white-soft', name: '블랙 앤 화이트 소프트풍', cat: 'lutlib', sub: '피부가 밝고 대비가 순한 부드러운 흑백', p: { mono: true, filter: 'yellow', contrast: -0.1, key: 0.25, fade: 0.1 } },
@@ -1213,14 +1238,20 @@ const LIB_LOOKS = [
   { id: 'll-golden-hour', name: '골든 아워풍', cat: 'lutlib', sub: '화면 전체를 덮는 짙은 황금빛 석양', p: { sat: -0.67, warmth: 0.2, tone: 0.54, toneWarm: 33, hiHue: 73, hiAmt: 2.2, key: -0.4, fade: 0.2, contrast: -0.2 } },
   { id: 'll-summer-day', name: '서머 데이풍', cat: 'lutlib', sub: '선명한 색과 또렷한 대비의 한여름 낮', p: { contrast: 0.33, sat: 0.3, tone: -0.27, toneCool: 190, fade: 0.05, key: -0.15, shHue: 265, shAmt: 0.2 } },
   { id: 'll-warm-afternoon', name: '웜 애프터눈풍', cat: 'lutlib', sub: '노란 햇빛이 밝은 부분에 스미는 오후', p: { contrast: -0.05, hiHue: 103, hiAmt: 0.6, key: -0.04, sat: -0.2, warmth: 0.2 } },
-  { id: 'o-mood-kyoto-autumn', name: '가을 교토', cat: 'orig', sub: '서늘하게 가라앉은 늦가을 해 질 녘, 살짝 뜬 검정', p: { contrast: -0.1, fade: 0.45, sat: -0.28, warmth: -0.2, shHue: 240, shAmt: 0.45, hiHue: 75, hiAmt: 0.12, key: -0.1, hs: [[45, 35, 0.2]] } },
-  { id: 'o-mood-may-europe', name: '오월의 유럽', cat: 'orig', sub: '순한 대비의 연한 초록과 따뜻하게 번진 햇빛', p: { contrast: -0.15, fade: 0.25, sat: -0.04, warmth: 0.14, green: -0.22, hiHue: 72, hiAmt: 0.3, shLift: 0.2, hs: [[130, 35, 0.18]] } },
-  { id: 'o-mood-jeju-walk', name: '제주 산책', cat: 'orig', sub: '밝고 깨끗한 여행 색, 맑은 파랑', p: { key: 0.2, contrast: 0.05, fade: 0.15, sat: 0.05, warmth: -0.08, shLift: 0.15, hiHue: 215, hiAmt: 0.08, hs: [[250, 40, 0.25]], hh: [[250, 40, -8]] } },
-  { id: 'o-mood-provence-afternoon', name: '프로방스 오후', cat: 'orig', sub: '따뜻하고 부드럽게 바랜 오후, 파스텔빛 빨강과 노랑', p: { contrast: -0.22, fade: 0.55, sat: -0.12, warmth: 0.45, key: 0.14, hiHue: 85, hiAmt: 0.3, shHue: 320, shAmt: 0.15, hs: [[30, 30, -0.25], [100, 30, -0.2]] } },
+  { id: 'o-mood-jeju-walk', name: '가벼운 산책', cat: 'orig', sub: '밝고 깨끗한 여행 색, 맑은 파랑', p: { key: 0.2, contrast: 0.05, fade: 0.15, sat: 0.05, warmth: -0.08, shLift: 0.15, hiHue: 215, hiAmt: 0.08, hs: [[250, 40, 0.25]], hh: [[250, 40, -8]] } },
+  { id: 'o-mood-provence-afternoon', name: '바랜 여름 오후', cat: 'orig', sub: '따뜻하고 부드럽게 바랜 오후, 파스텔빛 빨강과 노랑', p: { contrast: -0.22, fade: 0.55, sat: -0.12, warmth: 0.45, key: 0.14, hiHue: 85, hiAmt: 0.3, shHue: 320, shAmt: 0.15, hs: [[30, 30, -0.25], [100, 30, -0.2]] } },
   { id: 'o-mood-sunny-outing', name: '맑은 날 나들이', cat: 'orig', sub: '밝고 또렷한 색, 짙은 파란 하늘과 따뜻한 나뭇잎', p: { contrast: 0.25, sat: 0.18, key: 0.1, warmth: 0.08, green: -0.25, shHue: 250, shAmt: 0.1, hs: [[255, 40, 0.3]] } },
-  { id: 'o-mood-soft-letter', name: '번지는 편지', cat: 'orig', sub: '낮은 대비와 은은하게 따뜻한 밝은 부분. 빛 번짐은 효과 탭의 확산으로 더해요', p: { contrast: -0.3, fade: 0.35, key: 0.25, hlCon: -0.3, shLift: 0.3, sat: -0.18, warmth: 0.06, hiHue: 55, hiAmt: 0.45 } }
+  { id: 'dew-august-kyoto', name: 'August Kyoto풍', cat: 'dew', sub: '서늘한 그림자와 차분히 가라앉은 늦가을 색 근사', p: { contrast: -0.08, fade: 0.55, sat: -0.34, warmth: -0.14, green: -0.12, shHue: 235, shAmt: 0.55, key: -0.08, hlCon: -0.2, hs: [[55, 30, 0.3], [140, 40, -0.25]] }, tip: '효과 탭의 입자 양 45%' },
+  { id: 'dew-may-europe', name: 'May Europe풍', cat: 'dew', sub: '노란빛 도는 싱그러운 초록과 따뜻한 햇살 근사', p: { contrast: 0.1, fade: 0.25, sat: 0.08, warmth: 0.2, green: -0.22, hiHue: 45, hiAmt: 0.18, hs: [[125, 35, 0.2]] } },
+  { id: 'dew-love-letter', name: 'Love Letter풍', cat: 'dew', sub: '창백한 푸른 흰색에 붉은색만 은은한 겨울빛 근사', p: { contrast: -0.12, fade: 0.3, sat: -0.42, tone: -0.12, toneCool: 262, hiHue: 285, hiAmt: 0.22, key: 0.08, hs: [[25, 25, 0.6], [138, 45, -0.3]] }, tip: '효과 탭의 확산 25%' },
+  { id: 'dew-haya', name: 'Haya풍', cat: 'dew', sub: '뿌옇게 뜬 검정과 옅은 색의 옛 카메라 느낌 근사', p: { contrast: -0.25, fade: 0.9, sat: -0.4, shHue: 55, shAmt: 0.4, hiHue: 280, hiAmt: 0.12, key: 0.15, shLift: 0.25 }, tip: '효과 탭의 확산 30%' },
+  { id: 'dew-british', name: 'British풍', cat: 'dew', sub: '밝게 뜬 흰색과 노란 온기의 옛 캠코더 느낌 근사', p: { contrast: 0.22, sat: -0.1, warmth: 0.3, hiHue: 80, hiAmt: 0.1, key: 0.25, hlCon: 0.2 }, tip: '효과 탭의 확산 40%' },
+  { id: 'dew-kodahp', name: 'KodaHp풍', cat: 'dew', sub: '따뜻한 그림자와 옅은 분홍빛의 부드러운 인물 색 근사', p: { contrast: -0.05, fade: 0.6, sat: 0.02, warmth: 0.18, shHue: 68, shAmt: 0.5, hiHue: 330, hiAmt: 0.16, shLift: 0.12, green: -0.15, hs: [[355, 40, 0.25], [140, 35, -0.15]] }, tip: '효과 탭의 확산 30%' },
+  { id: 'dew-gustavo', name: 'Gustavo풍', cat: 'dew', sub: '가라앉은 초록과 누런 오후 빛의 바랜 색 근사', p: { contrast: 0.18, fade: 0.4, sat: -0.14, cross: -0.28, tone: 0.22, toneWarm: 90, shHue: 35, shAmt: 0.2, hlCon: -0.1, hs: [[128, 40, -0.32], [215, 35, 0.2]], hh: [[255, 40, -10]] }, tip: '효과 탭의 입자 양 40%' },
+  { id: 'dew-new-orleans', name: 'New Orleans풍', cat: 'dew', sub: '밝은 중간 톤과 청록 물빛, 선명한 주황 근사', p: { contrast: 0.12, fade: 0.3, warmth: 0.1, key: 0.12, shLift: 0.25, shHue: 210, shAmt: 0.1, green: 0.2, hs: [[36, 28, 0.26], [142, 35, -0.2], [215, 35, 0.2]], hh: [[250, 45, -12]] } },
+  { id: 'dew-revora', name: 'Revora풍', cat: 'dew', sub: '깨끗한 흰색과 또렷한 빨강의 산뜻한 색 근사', p: { contrast: 0.24, sat: 0.1, green: -0.14, shHue: 260, shAmt: 0.14, hs: [[28, 20, 0.26], [250, 40, 0.15]] } },
+  { id: 'dew-fondre', name: 'Fondre풍', cat: 'dew', sub: '크림빛 흰색과 맑은 파랑의 바닷가 오후 근사', p: { contrast: -0.1, fade: 0.6, shHue: 60, shAmt: 0.45, tone: 0.08, toneWarm: 95, hiHue: 95, hiAmt: 0.1, hlCon: -0.25, hs: [[108, 22, -0.22], [60, 25, 0.15], [240, 40, 0.2]] } }
 ];
-
 /* ================= 색 계산 도구 ================= */
 const toLin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 const toSrgb = l => { l = clamp(l, 0, 1); return l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055; };
@@ -3108,7 +3139,7 @@ function filmItem(l, withSub) {
   const el = document.createElement('div'); el.className = 'film'; el.dataset.id = l.id;
   const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'film-pick';
   const cv = document.createElement('canvas'); cv.width = 192; cv.height = 128;
-  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = l.name;
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = withSub && state.cat === 'dew' && l.dew ? l.dew.name : l.name;   // 이슬필름 대응에서는 그 앱의 필름 이름으로 보여 줌
   pick.append(cv, nm);
   if (withSub) { const sub = document.createElement('span'); sub.className = 'sub'; pick.appendChild(sub); }
   el.appendChild(pick);
@@ -3148,7 +3179,7 @@ function fillFilms(box, list, withSub) {
 /* ---- 그리기 ---- */
 function renderCats() {
   const box = $('#cats'); box.textContent = '';
-  const count = {}; for (const l of looks.values()) count[l.cat] = (count[l.cat] || 0) + 1;
+  const count = {}; for (const l of looks.values()) { count[l.cat] = (count[l.cat] || 0) + 1; if (l.dew && l.cat !== 'dew') count.dew = (count.dew || 0) + 1; }
   const known = new Set(CATS.map(c => c[0]));
   const list = [...CATS, ...Object.keys(count).filter(c => !known.has(c)).map(c => [c, c])];   // 목록에 없는 분류가 와도 칩을 만들어 줌
   for (const [id, name] of list) {
@@ -3168,6 +3199,7 @@ function renderStrip() {
 }
 function gridLooks() {
   if (state.cat === 'fav') return favLooks();
+  if (state.cat === 'dew') return DEW.map(d => looks.get(d[0])).filter(Boolean);   // 이슬필름 대응표 순서대로
   return [...looks.values()].filter(l => state.cat === 'all' || l.cat === state.cat);
 }
 function renderGrid() {
@@ -3196,7 +3228,7 @@ function updateFilmItem(el, l) {
   pick.setAttribute('aria-pressed', String(on));
   el.classList.toggle('err', l.status === 'error');
   const sub = pick.querySelector('.sub');
-  if (sub) sub.textContent = l.status === 'error' ? '불러오기 실패' : l.status === 'loading' ? '불러오는 중' : l.kind === 'hald' ? l.maker : l.sub;
+  if (sub) sub.textContent = l.status === 'error' ? '불러오기 실패' : l.status === 'loading' ? '불러오는 중' : state.cat === 'dew' && l.dew && filmsEl.contains(el) ? (l.dew.rel === 'style' ? DEW_REL.style : `${l.name}, ${DEW_REL[l.dew.rel]}`) : l.kind === 'hald' ? l.maker : l.sub;
   pick.title = l.status === 'error' ? '불러오지 못했어요. 누르면 다시 불러와요.' : (l.sub || '');
   const fav = el.querySelector('.film-fav');
   if (fav) { const f = isFav(l.id); fav.setAttribute('aria-pressed', String(f)); fav.setAttribute('aria-label', `${l.name} ${f ? '즐겨찾기에서 빼기' : '즐겨찾기에 추가'}`); }
@@ -3222,6 +3254,8 @@ function updateFilmNow() {
   add('nowname', l.kind === 'hald' ? `${l.maker} ${l.name} 시뮬레이션` : l.name);
   if (l.sub) add('nowdesc', l.sub);
   const src = lookSrcName(l); if (src) add('nowsrc', `출처: ${src}`);
+  if (l.dew) add('nowsrc', `이슬필름 대응: ${l.dew.name} (${DEW_REL[l.dew.rel]})`);
+  if (l.tip) add('nowsrc', `함께 쓰면 좋아요: ${l.tip}`);
   note.disabled = false;   // 누르면 그 필름이 있는 분류로 가서 그 자리까지 내려가 줌
 }
 function updateLoadState() {   // 불러오지 못한 필름이 있을 때만 알림
@@ -3276,7 +3310,7 @@ function bindFilmUI() {
   });
   $('#filmNote').addEventListener('click', () => {
     const l = looks.get(state.lookId); if (!l) return;
-    if (state.cat !== l.cat && state.cat !== 'all' && !(state.cat === 'fav' && isFav(l.id))) { state.cat = l.cat; renderCats(); renderGrid(); }
+    if (state.cat !== l.cat && state.cat !== 'all' && !(state.cat === 'fav' && isFav(l.id)) && !(state.cat === 'dew' && l.dew)) { state.cat = l.cat; renderCats(); renderGrid(); }
     revealInGrid(l.id);
   });
   $('#btnLutImport').addEventListener('click', () => $('#lutInput').click());

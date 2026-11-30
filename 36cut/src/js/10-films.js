@@ -1,7 +1,7 @@
 /* ================= 필름 목록 ================= */
 // fav(즐겨찾기)는 별을 누른 룩을 모아 보여 주는 가상 분류. 룩이 하나도 없는 분류의 칩은 화면에 내보내지 않음(즐겨찾기와 전체는 늘 보임)
 const CATS = [
-  ['fav', '즐겨찾기'], ['all', '전체'], ['neg', '컬러 네거티브'], ['slide', '슬라이드'], ['instant', '인스턴트'], ['bw', '흑백'],
+  ['fav', '즐겨찾기'], ['all', '전체'], ['dew', '이슬필름 대응'], ['neg', '컬러 네거티브'], ['slide', '슬라이드'], ['instant', '인스턴트'], ['bw', '흑백'],
   ['cross', '크로스 프로세스'], ['cinema', '시네마'], ['compact', '컴팩트'], ['lutlib', '색 보정풍'], ['gr3', 'GR III 레시피'], ['gr2', 'GR II 레시피'],
   ['orig', '오리지널'], ['recipe', '내 레시피'], ['import', '가져온 LUT']
 ];
@@ -18,6 +18,7 @@ const HALD = [
   ['fuji-provia-100f', 'Provia 100F', 'Fuji', 'slide', '색을 비교적 중립으로 표현하는 슬라이드 필름'],
   ['fuji-astia-100f', 'Astia 100F', 'Fuji', 'slide', '대비를 낮춰 피부를 부드럽게 표현하는 슬라이드 필름'],
   ['kodak-kodachrome-64', 'Kodachrome 64', 'Kodak', 'slide', '발색제가 필름이 아니라 현상액에 들어 있어서 현상하면서 층마다 염료가 생기는 슬라이드 필름'],
+  ['kodak-elite-chrome-200', 'Elite Chrome 200', 'Kodak', 'slide', '맑고 산뜻한 색의 소비자용 ISO 200 슬라이드 필름'],
   ['fuji-fp-100c-3', 'FP-100C', 'Fuji', 'instant', '현상이 끝나면 사진(양화)과 음화를 서로 떼어 내는 방식의 인스턴트 필름'],
   ['polaroid-690-3', 'Polaroid 690', 'Polaroid', 'instant', '폴라로이드 인스턴트 필름'],
   ['polaroid-time-zero-expired-4', 'Time Zero 만료', 'Polaroid', 'instant', '유효 기간이 지난 Time Zero 필름 느낌'],
@@ -70,4 +71,20 @@ const ORIGINALS = [
   { id: 'o-chrome', name: '클래식 크롬풍', sub: '채도를 낮춘 다큐멘터리풍 디지털 색 느낌 근사', p: { sat: -.32, contrast: .12, warmth: -.06, shHue: 150, shAmt: .18, fade: .1 } },
   { id: 'o-classicneg', name: '클래식 네거풍', sub: '호박빛 밝은 부분과 청록 그림자의 디지털 색 느낌 근사', p: { cross: .3, warmth: .18, sat: -.05, contrast: .15, hiHue: 60, hiAmt: .22, shHue: 210, shAmt: .28 } }
 ];
-
+// 이슬필름(DewFilm) 2.0.2의 필름과 이 앱 룩의 대응: [이 앱 룩 id, 이슬필름 이름, 관계]
+//  same: 이슬필름이 스스로 밝힌 공개 원본(CC BY-SA 4.0 Hald 필름 모음)과 같은 색 자료. 원본에서 다시 만든 값이 이슬필름 목록의 해시와 일치함
+//  stock: 같은 필름(과 비슷한 인화지)을 이 앱이 쓰는 공개 도구로 계산한 것. 이슬필름은 다른 도구와 자체 마감을 써서 색이 같지 않음
+//  style: 이슬필름의 색 자료 없이 소개 글과 미리보기 사진의 분위기만 따라 새로 만든 근사(18-library.js의 dew- 룩)
+const DEW = [
+  ['fuji-astia-100f', 'Provence', 'same'], ['fuji-velvia-50', 'Faroe', 'same'], ['kodak-elite-chrome-200', 'Mykonos', 'same'],
+  ['agfa-vista-200', 'Busan', 'same'], ['polaroid-690-3', 'Split', 'same'], ['ilford-hp5-plus-400', 'Prague', 'same'],
+  ['extra/pro-160s', 'Jeju', 'stock'], ['cinema/vision3-250d', 'Venezia', 'stock'], ['cinema/vision3-50d', 'Venezia Shade', 'stock'],
+  ['cinema/gold-200', 'Marrakech', 'stock'], ['extra/gold-200-premier', 'Marrakech Sun', 'stock'], ['extra/ektar-100-print', 'Burano', 'stock'],
+  ['cinema/vision3-500t', 'Kowloon', 'stock'], ['kodak-portra-160-nc-2', 'Lisbon', 'stock'], ['kodak-portra-800-2', 'Lisbon Eve', 'stock'],
+  ['cinema/fuji-eterna-500t', "Kamakura '89", 'stock'], ['cinema/exr-5248', 'Dubrov', 'stock'], ['cinema/fuji-c200', 'Okinawa', 'stock'],
+  ['extra/xtra-400', 'Havana', 'stock'], ['extra/ultramax-400', 'Oaxaca', 'stock'], ['kodak-kodachrome-64', 'Riviera', 'stock'],
+  ['dew-august-kyoto', 'August Kyoto', 'style'], ['dew-may-europe', 'May Europe', 'style'], ['dew-love-letter', 'Love Letter', 'style'],
+  ['dew-haya', 'Haya', 'style'], ['dew-british', 'British', 'style'], ['dew-kodahp', 'KodaHp', 'style'], ['dew-gustavo', 'Gustavo', 'style'],
+  ['dew-new-orleans', 'New Orleans', 'style'], ['dew-revora', 'Revora', 'style'], ['dew-fondre', 'Fondre', 'style']
+];
+const DEW_REL = { same: '같은 색 자료', stock: '같은 필름, 색은 조금 달라요', style: '분위기만 따라 만든 근사' };
