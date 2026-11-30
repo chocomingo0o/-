@@ -1274,6 +1274,8 @@ if (want('library')) {
   };
   const outOf = id => page.evaluate(i => document.getElementById(i).closest('.ctl').querySelector('output').textContent, id);   // 슬라이더 옆에 적힌 값
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('film36.recipe')));
+  // 시트 안에서만 굴림(scrollIntoView는 화면 전체를 밀어 버려서 쓰지 않음)
+  const scrollPanelTo = sel => page.evaluate(q => { const el = document.querySelector(q); let p = el.parentElement; while (p && !/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement; if (p) p.scrollTop += el.getBoundingClientRect().top - p.getBoundingClientRect().top - 10; }, sel);
   await check('필름 전체: 색 보정풍, GR III 레시피, GR II 레시피 분류가 생기고 개수가 맞음, 새 필름이 불러와져 그려짐', async () => {
     await openFilms();
     const count = async cat => { await page.click(`#cats .cat[data-cat="${cat}"]`); await settle(page, 200); return page.locator('#films .film[data-id]').count(); };
@@ -1313,13 +1315,13 @@ if (want('library')) {
     must(await page.locator('#rcSrcBox a').count() === 0, '주소가 링크로 들어갔어요');
     must(await page.inputValue('#rcHlc') === 'on' && await page.inputValue('#rcShc') === 'medium' && await page.inputValue('#rcBase') === 'posi', `칸: ${await page.inputValue('#rcHlc')} ${await page.inputValue('#rcShc')}`);
     must(await outOf('c-recipe-conS') === '-4' && await outOf('c-recipe-key') === '+2' && await outOf('c-recipeWb-wbA') === 'B2' && await outOf('c-recipeWb-wbG') === 'G3', '레시피 칸 값이 달라요');
-    await page.evaluate(() => { document.querySelector('#panel .tabpanel:not([hidden])').scrollTop = 0; document.querySelector('#rcSrcBox').scrollIntoView({ block: 'start' }); });
+    await scrollPanelTo('#rcStatus');
     await page.click('#rcSrcOrigBox summary'); await settle(page, 200);
     const orig = await page.locator('#rcSrcOrig').innerText();
     must(orig.includes('HIGHLIGHT CORRECTION: On') && orig.includes('CONTRAST (SHADOW): -4') && orig.split('\n').length === 20, '원래 설정: ' + orig.slice(0, 80));
     await shot(page, 'lib-recipe-gr3.png');
     await page.click('#rcSrcOrigBox summary');
-    await page.evaluate(() => document.querySelector('#rcHlc').scrollIntoView({ block: 'center' })); await settle(page, 200); await shot(page, 'lib-recipe-gr3-correction.png');
+    await scrollPanelTo('#rcUseEv'); await settle(page, 200); await shot(page, 'lib-recipe-gr3-correction.png');
     // 크로스 프로세스 레시피는 컬러 톤 자홍으로 들어옴
     const h = await viewHash(page);
     await pickInGrid('gr3', 'gr3-blueberry-film-400'); await waitHashChange(page, h); await openRecipeTab();
@@ -1337,9 +1339,9 @@ if (want('library')) {
     must(line.includes('Effect: Positive Film, Saturation 3, Contrast 4, Sharpness 5, Vignetting Off, WB CT 4600K, A/B B:8, G/M M:2'), '원래 설정: ' + line);
     must((await page.locator('#rcSrcNote').innerText()).includes('추정'), '추정이라는 말이 없어요');
     must(await outOf('c-recipe-con') === '+2.5' && await outOf('c-recipe-sat') === '-2' && await page.inputValue('#rcKelvin') === '4600' && await outOf('c-recipeWb-wbA') === 'B8', `칸: 대비 ${await outOf('c-recipe-con')}, 채도 ${await outOf('c-recipe-sat')}`);
-    await page.evaluate(() => document.querySelector('#rcSrcBox').scrollIntoView({ block: 'start' })); await settle(page, 200);
+    await scrollPanelTo('#rcStatus'); await settle(page, 200);
     await shot(page, 'lib-recipe-gr2.png');
-    await page.evaluate(() => document.querySelector('#c-recipe-con').scrollIntoView({ block: 'center' })); await settle(page, 200); await shot(page, 'lib-recipe-gr2-sliders.png');
+    await scrollPanelTo('#c-recipe-sat'); await settle(page, 200); await shot(page, 'lib-recipe-gr2-sliders.png');
     // 채도 칸을 움직임: '레시피 편집 중'이 생기고, 손대지 않은 대비 +2.5는 그대로 남음
     const h = await viewHash(page);
     await page.evaluate(() => { const e = document.querySelector('#c-recipe-sat'); e.value = '0'; e.dispatchEvent(new Event('input', { bubbles: true })); });

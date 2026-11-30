@@ -87,6 +87,8 @@ input[type=range]:focus-visible::-moz-range-thumb{box-shadow:0 0 0 3px var(--acc
 .film canvas{width:100%;height:auto;aspect-ratio:3/2;border-radius:7px;background:var(--raised);display:block}
 .film .nm{font-family:var(--font-display);font-size:15px;font-weight:600;letter-spacing:.01em;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .film .sub{font-size:11px;color:var(--muted);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:-3px}
+/* 필름 전체에서는 이름과 설명을 두 줄까지 보여 줌: 이름이 긴 레시피와 룩이 많아서 한 줄로 자르면 서로 구별되지 않음 */
+.films .film .nm,.films .film .sub{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .film-pick[aria-pressed="true"] canvas{outline:2.5px solid var(--accent);outline-offset:2px}
 .film-pick[aria-pressed="true"] .nm{color:var(--accent-text)}
 .film-fav{position:absolute;top:-7px;right:-7px;width:44px;height:44px;padding:0;border:0;background:none;color:#fff;display:grid;place-items:center;cursor:pointer}

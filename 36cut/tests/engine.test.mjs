@@ -270,7 +270,7 @@ check('필름 표: 새 필름 14개를 더해 45개, 예전 필름은 그대로,
   for (const [id] of NEW.HALD) if (id.includes('/')) must(att.includes(id.split('/')[1] + '.png'), 'ATTRIBUTION.txt에 없는 파일: ' + id);
 });
 check('글 규칙: 라이브러리와 필름 표의 한국어 글에 가운뎃점과 줄표가 없음', () => {
-  const bad = /[·ㆍ—–]/;
+  const bad = /[\u00B7\u318D\u2014\u2013]/;   // 가운뎃점 두 가지와 긴 줄표, 짧은 줄표
   for (const x of [...NEW.LIB_RECIPES, ...NEW.LIB_LOOKS]) for (const k of ['name', 'sub', 'note']) must(!bad.test(x[k] || ''), `${x.id}.${k}: ${x[k]}`);
   for (const h of NEW.HALD) must(!bad.test(h[1] + h[4]), h[0]);
   const att = fs.readFileSync(path.join(ROOT, 'www', 'luts', 'ATTRIBUTION.txt'), 'utf8'); must(!bad.test(att), 'ATTRIBUTION.txt');
