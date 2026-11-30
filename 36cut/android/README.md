@@ -100,6 +100,8 @@ android/test/run-tests.sh          # -v 를 붙이면 시험 이름과 래퍼가
 
 - Robolectric이 진짜 안드로이드 프레임워크 코드(API 29, 30, 34)를 JVM에 올리고, APK에 들어가는 바로 그 `MainActivity` 클래스를 실행해요.
   시험 53개를 API마다 돌려요.
+- APK에 실린 `assets/www` 파일을 하나씩 모두 요청해 봐요. 내용이 같은지, WebView가 알아보는 종류(MIME)로 나가는지 봐요.
+  웹 앱에 새 확장자의 파일을 넣었는데 여기서 걸리면 `MainActivity.mimeOf`에 그 확장자를 더하세요.
 - 그 앞에 래퍼가 쓰는 API가 API 29의 공개 API 목록에 모두 있는지 클래스 파일을 읽어서 확인해요.
   더 새 버전에만 있는 API나 숨은 API를 쓰면 여기서 걸려요.
 - 진짜가 아닌 것: WebView 엔진(호출만 적어 두는 가짜), 카메라, MediaStore 제공자(`Fakes.Media`), 시스템 권한 창, 웹 페이지.
