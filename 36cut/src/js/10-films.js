@@ -33,6 +33,12 @@ const HALD = [
   ['cinema/fuji-c200', 'C200', 'Fuji', 'cinema', '후지 일상용 네거티브를 후지 인화지로 인화한 색. 그림자가 서늘해요. ISO 200'],
   ['cinema/ektachrome-100d', 'Ektachrome 100D', 'Kodak', 'cinema', '현상한 그대로 보는 슬라이드(리버설) 필름. 맑고 서늘한 색. ISO 100'],
   ['cinema/doublex-5222', 'Double-X 5222', 'Kodak', 'cinema', '여러 영화에 쓰인 흑백 영화용 네거티브. 중간 대비의 고전적 질감. ISO 250'],
+  ['cinema/vision3-50d', 'Vision3 50D', 'Kodak', 'cinema', '영화용 데이라이트 저감도 네거티브(5203)를 극장 인화 필름(2393)으로 인화한 색. ISO 50'],
+  ['cinema/vision3-200t', 'Vision3 200T', 'Kodak', 'cinema', '영화용 텅스텐 네거티브(5213)를 극장 인화 필름(2383)으로 인화한 색. 500T처럼 장면 색온도를 낮게 잡아 서늘하게 기울어요. ISO 200'],
+  ['cinema/exr-5248', 'EXR 100T', 'Kodak', 'cinema', 'Vision보다 앞선 EXR 계열의 텅스텐 영화 네거티브(5248)를 극장 인화 필름(2383)으로 인화한 색. 회색이 중립이 되게 주광 기준으로 계산했어요. ISO 100'],
+  ['cinema/exr-5293', 'EXR 200T', 'Kodak', 'cinema', 'EXR 계열의 텅스텐 영화 네거티브(5293)를 극장 인화 필름(2383)으로 인화한 색. 회색이 중립이 되게 주광 기준으로 계산했어요. ISO 200'],
+  ['cinema/fuji-eterna-500t', 'Eterna 500T', 'Fuji', 'cinema', '후지 영화용 텅스텐 네거티브 Eterna 500을 후지 인화 필름(3513DI)으로 인화한 색. 위의 Eterna 500은 같은 계열의 Vivid 필름이에요. ISO 500'],
+  ['extra/eastman-5247', 'Eastman 5247', 'Kodak', 'cinema', '1970년대 영화용 네거티브(5247)를 같은 시대의 인화 필름(5383)으로 인화한 색. 채도가 낮고 그림자가 보랏빛으로 기울어요. ISO 100'],
   // 컴팩트: 똑딱이와 일회용, 인스턴트 카메라에 쓰는 소비자용 필름 (분광 물리 시뮬레이션, MIT)
   ['compact/instax', 'Instax', 'Fuji', 'compact', '즉석 카메라용 인스턴트 필름. 대비가 낮아 뽀얗고 부드러운 색. ISO 800'],
   ['compact/aerocolor', 'Aerocolor', 'Kodak', 'compact', '요즘 재포장 필름의 바탕이 되는 항공 측량용 네거티브. 맑고 서늘한 색. ISO 125'],
@@ -40,6 +46,15 @@ const HALD = [
   // 추가 실제 필름 (분광 물리 시뮬레이션, MIT)
   ['extra/vericolor-iii', 'Vericolor III', 'Kodak', 'neg', '1980년대 인물용 네거티브. 따뜻하고 차분한 옛 포트레이트 색. ISO 160'],
   ['extra/pro-160s', 'Pro 160S', 'Fuji', 'neg', '후지 인물용 네거티브. 피부가 부드럽고 그림자가 서늘해요. ISO 160'],
+  ['extra/ultramax-400', 'Ultramax 400', 'Kodak', 'neg', '일상용 ISO 400 네거티브를 후지 인화지(Crystal Archive DPII)로 인화한 색. 밝은 부분이 살짝 푸르러요'],
+  ['extra/xtra-400', 'Superia X-TRA 400', 'Fuji', 'neg', '후지 일상용 ISO 400 네거티브를 코닥 인화지(Endura Premier)로 인화한 색. 채도와 대비가 높아요'],
+  ['extra/reala-100', 'Reala 100', 'Fuji', 'neg', '후지 ISO 100 네거티브 Superia Reala를 후지 인화지(Crystal Archive Pro PDII)로 인화한 색'],
+  // 이미 있는 필름을 네거티브와 인화지 2단계 계산으로 다시 만든 것. 위쪽의 같은 이름 LUT과는 만든 방법이 달라 색도 달라요
+  ['extra/portra-400-print', 'Portra 400 인화본', 'Kodak', 'neg', 'Portra 400 네거티브를 코닥 인화지(Endura Premier)로 인화하는 과정을 계산한 색. 위의 Portra 400과는 만든 방법이 달라요'],
+  ['extra/ektar-100-print', 'Ektar 100 인화본', 'Kodak', 'neg', 'Ektar 100 네거티브를 코닥 인화지(Endura Premier)로 인화하는 과정을 계산한 색. 위의 Ektar 100과는 만든 방법이 달라요'],
+  ['extra/gold-200-premier', 'Gold 200 인화본', 'Kodak', 'neg', 'Gold 200 네거티브를 코닥 인화지(Endura Premier)로 인화하는 과정을 계산한 색. 시네마 분류의 Gold 200은 다른 인화지(Supra Endura)를 썼어요'],
+  ['extra/pro-400h-print', 'Pro 400H 인화본', 'Fuji', 'neg', 'Pro 400H 네거티브를 후지 인화지(Crystal Archive Pro PDII)로 인화하는 과정을 계산한 색. 검정이 조금 들떠요'],
+  ['extra/tri-x-400-print', 'Tri-X 400 인화본', 'Kodak', 'bw', 'Tri-X 400 네거티브를 흑백 인화지(Polymax Fine-Art)로 인화하는 과정을 계산한 흑백. 흑백 분류의 Tri-X 400보다 중간 톤이 어두워요'],
   ['extra/aerochrome', 'Aerochrome 적외선', 'Kodak', 'cross', '적외선 감광 필름. 색이 크게 뒤바뀌는 특수한 룩이에요. sRGB 사진에는 초현실적 청록 색으로 나타나요. ISO 40']
 ];
 const PARAM_DEFAULT = { contrast: 0, fade: 0, sat: 0, warmth: 0, cross: 0, green: 0, shHue: 220, shAmt: 0, hiHue: 60, hiAmt: 0, mono: false, filter: 'none' };

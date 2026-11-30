@@ -47,7 +47,8 @@ function wbMatrix(setK, duvSet, refK = WB_REF) {
 // 레시피 글 해석기: 영어와 한국어 표기를 모두 읽음
 // 카메라 화면의 값은 절대 위치라서, 글에 없는 항목은 그 기본 이미지의 기본값(defaultsFor)으로 채움
 const RECIPE_DEFAULT = { base: 'standard', cross: 1, sat: 0, hue: 0, key: 0, con: 0, conH: 0, conS: 0, shading: 0, clarity: 0, toning: 0, toneColor: '',
-  filter: 'none', grain: 0, grainSize: 2, hdr: 2, wb: 'auto', kelvin: 5200, wbA: 0, wbG: 0, ev: 0, useEv: true };
+  filter: 'none', grain: 0, grainSize: 2, hdr: 2, wb: 'auto', kelvin: 5200, wbA: 0, wbG: 0, ev: 0, useEv: true,
+  hlc: 'off', shc: 'off' };   // 하이라이트 보정과 섀도 보정(GR III). 끔이 기본이라 이 칸이 없는 예전 레시피는 전과 똑같이 계산됨
 const RANGE = { sat: 4, hue: 4, key: 4, con: 4, conH: 4, conS: 4, shading: 4, clarity: 4, toning: 4, wbA: 14, wbG: 14 };
 // 라벨: 긴 것부터 맞추도록 순서를 지킴. 값이 없는 무시용 라벨도 넣어서 다른 칸에 섞이지 않게 함
 const LABELS = [
@@ -55,7 +56,9 @@ const LABELS = [
   ['kelvin', String.raw`colou?r\s*temp(?:erature)?|색\s*온도|켈빈|\bct\b`],
   ['wb', String.raw`white\s*balance|\ba?wb\b|화이트\s*밸런스|화밸`],
   ['ev', String.raw`exp(?:osure)?\.?\s*comp(?:ensation)?|exposure|\bev\b|노출\s*보정|노출`],
-  ['ignore2', String.raw`highlights?\s*(?:dr|correction|comp(?:ensation)?)|shadows?\s*(?:dr|correction|comp(?:ensation)?)`],
+  ['hlc', String.raw`highlights?\s*(?:correction|comp(?:ensation)?)|(?:하이라이트|밝은\s*부분)\s*보정`],
+  ['shc', String.raw`shadows?\s*(?:correction|comp(?:ensation)?)|(?:섀도우?|쉐도우?|셰도우?|새도우?|그림자|어두운\s*부분)\s*보정`],
+  ['ignore2', String.raw`highlights?\s*dr|shadows?\s*dr`],
   ['conH', String.raw`contrast\s*\(?\s*(?:highlights?|hl|hi)\s*\)?|highlights?\s*contrast|hl\s*contrast|(?:대비|콘트라스트)\s*\(?\s*(?:하이라이트|밝은\s*부분)\s*\)?|(?:하이라이트|밝은\s*부분)\s*(?:대비|콘트라스트)|\bCH(?=\s*[:·])`],
   ['conS', String.raw`contrast\s*\(?\s*(?:shadows?|sh)\s*\)?|shadows?\s*contrast|(?:대비|콘트라스트)\s*\(?\s*(?:섀도우?|쉐도우?|셰도우?|새도우?|그림자|어두운\s*부분)\s*\)?|(?:섀도우?|쉐도우?|셰도우?|새도우?|그림자|어두운\s*부분)\s*(?:대비|콘트라스트)|\bCS(?=\s*[:·])`],
   ['hlBare', String.raw`\bhighlights?\b`],
@@ -76,7 +79,7 @@ const LABELS = [
   ['grainInt', String.raw`(?:grain\s*)?(?:intensity|strength)|(?:그레인|입자)\s*(?:강도|세기)`],
   ['grain', String.raw`grain(?:\s*(?:effect|amount))?|그레인(?:\s*효과)?|입자(?:\s*효과)?`],
   ['base', String.raw`image\s*control|image\s*setting|film\s*sim(?:ulation)?|base\s*(?:image|mode)?|\bmode\b|\beffect\b|(?:이미지|화상)\s*(?:컨트롤|콘트롤|설정|스타일)|기본\s*이미지|베이스|모드`],
-  ['ignore', String.raw`\biso\b|dynamic\s*range(?:\s*comp(?:ensation)?)?|d-?range|peripheral\s*illum\w*\.?(?:\s*corr\w*\.?)?|(?:high[\s-]*iso\s*)?noise\s*reduction|high[\s-]*iso\s*nr|\bnr\b|vividness|aperture|shutter|focal|\blens\b|metering|하이라이트\s*보정|섀도우?\s*보정|주변\s*광량\s*보정|노이즈|감도|조리개|셔터`]
+  ['ignore', String.raw`\biso\b|dynamic\s*range(?:\s*comp(?:ensation)?)?|d-?range|peri(?:ph|f)eral\s*(?:illum\w*\.?|image)(?:\s*corr\w*\.?)?|(?:high[\s-]*iso\s*)?noise\s*reduction|high[\s-]*iso\s*nr|\bnr\b|vividness|aperture|shutter|focal|\blens\b|metering|주변\s*광량\s*보정|노이즈|감도|조리개|셔터`]
 ];
 const LABEL_RE = new RegExp(LABELS.map(([k, s]) => `(?<${k}>${s})`).join('|'), 'giu');
 const BASES_RE = [
@@ -104,6 +107,9 @@ const GRAIN_RE = [[0, /off|none|없음|끔|^\s*[-–]\s*$|^\s*0\b/i], [2, /^\s*o
 const SIZE_RE = [[3, /large|big|크게|큼|큰|대|^\s*3\b|^\s*l\s*$/i], [1, /small|작게|작음|작은|소|^\s*1\b|^\s*s\s*$/i], [2, /med(?:ium)?|mid|보통|중|^\s*2\b|^\s*m\s*$/i]];
 const TONE_NAMES = [['bw', /b\s*[&/]?\s*w\b|black\s*(?:&|and)\s*white|흑백/i], ['sepia', /sepia|세피아|갈색/i], ['purple', /purple|violet|보라|퍼플/i], ['red', /red|빨강|레드/i], ['green', /green|초록|그린/i], ['blue', /blue|cyan|파랑|블루|청색/i]];
 const CROSS_RE = [[2, /magenta|자홍|마젠타/i], [3, /yellow|노랑|옐로/i], [1, /blue|cyan|파랑|블루|청록/i]];
+// 하이라이트 보정(끔, 자동, 켬)과 섀도 보정(끔, 자동, 약, 중, 강)
+const HLC_RE = [['off', /^\s*(?:off|none|끔|없음|꺼짐)/i], ['auto', /auto|자동|오토/i], ['on', /^\s*(?:on\b|켬|켜짐|켜기)/i]];
+const SHC_RE = [['off', /^\s*(?:off|none|끔|없음|꺼짐)/i], ['auto', /auto|자동|오토/i], ['low', /low|weak|약|낮/i], ['medium', /med(?:ium)?|mid|중|보통/i], ['high', /high|strong|강|높/i]];
 const NUM = /([+\-−–]?)\s*(\d+(?:\.\d+)?)/;
 function firstNum(s) { const m = NUM.exec(s); if (!m) return null; return (m[1] && m[1] !== '+' ? -1 : 1) * parseFloat(m[2]); }
 // "+1/3", "+1 1/3", "+0.3 ~ +0.7" 같은 노출 표기. 범위면 가운데 값
@@ -191,6 +197,8 @@ function restructure(t) {
   return out.join('\n');
 }
 function clampInt(v, r) { return Math.max(-r, Math.min(r, Math.round(v))); }
+// -4~+4 칸은 반 칸까지 읽음. GR II 값을 옮긴 레시피에 +2.5 같은 값이 있어서, 이 앱이 쓴 레시피 글을 다시 읽어도 값이 바뀌지 않게 함
+function clampHalf(v, r) { return Math.max(-r, Math.min(r, Math.round(v * 2) / 2)); }
 function parseRecipe(text, defaultsFor) {
   // 기본 이미지 이름 속 '대비' 같은 낱말을 라벨로 잘못 읽지 않도록 먼저 바꿔 둠
   const src = restructure(String(text || '').normalize('NFKC').replace(/\r/g, '').replace(/[‐‒]/g, '-').replace(/⁄/g, '/').replace(/(?<=[A-Za-z])_(?=[A-Za-z])/g, ' ').replace(/(\d),(\d{3})(?!\d)/g, '$1$2')
@@ -201,6 +209,13 @@ function parseRecipe(text, defaultsFor) {
   for (const m of src.matchAll(LABEL_RE)) { const k = Object.keys(m.groups).find(n => m.groups[n] !== undefined); marks.push({ k, start: m.index, end: m.index + m[0].length, label: m[0] }); }
   const P = {}, found = [], skipped = [], unread = [];
   const take = (k, v) => { P[k] = v; found.push(k); };
+  // 토닝 칸의 뜻은 기본 이미지마다 달라서(크로스 프로세스에서는 컬러 톤 고르기) 기본 이미지를 먼저 알아 둠. 글에서 토닝이 기본 이미지보다 앞에 와도 같게 읽으려는 것
+  const baseHint = (() => {
+    for (let i = 0; i < marks.length; i++) if (marks[i].k === 'base') {
+      const b = pickRe(BASES_RE, src.slice(marks[i].end, i + 1 < marks.length ? marks[i + 1].start : src.length).split(/\n/)[0]); if (b) return b;
+    }
+    return pickRe(BASES_RE, src.slice(0, marks.length ? marks[0].start : src.length));
+  })();
   marks.forEach((mk, i) => {
     const nFound = found.length, nSkip = skipped.length, v0 = src.slice(mk.end, i + 1 < marks.length ? marks[i + 1].start : src.length).replace(/^[ \t]*(?:[:=：>→·∙]|—(?=[ \t]))?[ \t]*/, '').split(/\n/)[0].replace(/[,;/\s]+$/, '').trim();
     readMark(mk, i);
@@ -220,6 +235,8 @@ function parseRecipe(text, defaultsFor) {
     if (bnum && !prevTook && firstNum(v) == null && !/^(?:wb|base|ignore|ignore2)$/.test(mk.k)) v = bnum[1] + (v ? ' ' + v : '');
     const k = mk.k;
     if (k === 'ignore' || k === 'ignore2' || k === 'sharp') { skipped.push(mk.label.trim()); return; }
+    if (k === 'hlc') { const h = pickRe(HLC_RE, v); if (h) take('hlc', h); return; }
+    if (k === 'shc') { const h = pickRe(SHC_RE, v); if (h) take('shc', h); return; }
     if (k === 'hlBare' || k === 'shBare') {   // 맨 'Highlight'는 대비 칸일 수도, 계조 보정일 수도 있음: 값이 ±4 정수일 때만 대비로 읽음
       const n = firstNum(v); if (n != null && /^\s*[+\-−–±]?\s*\d\s*$/.test(v) && Math.abs(n) <= 4) take(k === 'hlBare' ? 'conH' : 'conS', clampInt(n, 4)); else skipped.push(mk.label.trim());
       return;
@@ -257,15 +274,19 @@ function parseRecipe(text, defaultsFor) {
     }
     if (k === 'grainSize') { const z = pickRe(SIZE_RE, v); if (z != null) take('grainSize', z); return; }
     if (k === 'toning') {
+      // 크로스 프로세스의 '토닝: 자홍'은 물들이는 색이 아니라 컬러 톤(파랑, 자홍, 노랑) 고르기
+      if (baseHint === 'cross') { const c = pickRe(CROSS_RE, v); if (c) { take('cross', c); return; } }
       const t = pickRe(TONE_NAMES, v), n = firstNum(v);
-      if (t) { take('toneColor', t); P.toning = t === 'bw' ? 0 : n != null ? clampInt(Math.abs(n), 4) : 3; found.push('toning'); return; }
+      // 세기 없이 색 이름만 적힌 토닝은 3으로 읽고, 블리치 바이패스에서는 조금 약하게 2로 읽음(카메라에 세기 칸이 없는 색 고르기라서 정한 추측)
+      if (t) { take('toneColor', t); P.toning = t === 'bw' ? 0 : n != null ? clampHalf(Math.abs(n), 4) : baseHint === 'bleach' ? 2 : 3; found.push('toning'); return; }
+      if (/^\s*(?:white|normal|basic|흰색|노멀|기본)\s*$/i.test(v)) { take('toning', 0); P.toneColor = ''; return; }   // 물들이지 않는 선택
       if (/^\s*(?:weak|약)\s*$/i.test(v)) { take('toning', 1); return; }
       if (/^\s*(?:strong|강)\s*$/i.test(v)) { take('toning', 3); return; }
     }
     if (k === 'hdr') { const n = firstNum(v); if (n != null) take('hdr', Math.max(0, Math.min(4, Math.round(n)))); return; }
     if (/^\s*(?:n\/?a|[-–—]|off|없음|해당\s*없음)\s*$/i.test(v)) return;
     const n = firstNum(v); if (n == null) return;
-    take(k, clampInt(n, RANGE[k]));
+    take(k, k === 'wbA' || k === 'wbG' ? clampInt(n, RANGE[k]) : clampHalf(n, RANGE[k]));
   }
   // 라벨 없이 'Positive Film, Saturation +2'처럼 쓴 경우: 첫 라벨 앞 글에서 기본 이미지를 찾음
   if (!('base' in P)) {
@@ -335,9 +356,16 @@ const RC_WB_NOTE = {
 };
 const RC_LABEL_KO = { base: '기본 이미지', cross: '컬러 톤', sat: '채도', hue: '색상', key: '하이/로우 키', con: '대비', conH: '대비(하이라이트)', conS: '대비(섀도)',
   shading: '셰이딩', clarity: '클래리티', toning: '토닝', toneColor: '토닝 색', filter: '필터 효과', grain: '그레인 효과', grainSize: '그레인 크기', hdr: 'HDR 톤 레벨',
-  wb: '화이트 밸런스', wbShift: '화이트 밸런스 보정', ev: '노출 보정' };
+  wb: '화이트 밸런스', wbShift: '화이트 밸런스 보정', ev: '노출 보정', hlc: '하이라이트 보정', shc: '섀도 보정' };
 // 출처마다 방향 설명이 엇갈리는 항목을 읽는 방향. 기본값은 더 많은 출처를 따르고, 레시피 탭에서 뒤집을 수 있음
 const RC_OPT = { shadingFlip: false, shadowFlip: false, ...(typeof store !== 'undefined' ? store.get('rcOpt', {}) : {}) };
+// 하이라이트 보정과 섀도 보정이 밝은 부분 대비(hlCon)와 그림자 들어 올리기(shLift)에 더하는 양. 모두 추측
+//  - 하이라이트 보정은 센서를 한 단계쯤 어둡게 읽고 밝기를 다시 맞춰 밝은 부분의 여유를 늘린다고 알려져 있음(사용자 측정 보고).
+//    이미 찍힌 사진에서는 여유를 되살릴 수 없어서, 밝은 중간 톤이 조금 완만해지는 인상만 넣음. 켬은 대비(하이라이트) 0.4칸쯤
+//  - 섀도 보정은 어두운 부분과 중간 톤을 밝힌다고만 설명돼 있고 세기는 공개되지 않음. 강을 대비(섀도) 한 칸으로 잡음
+const RC_HLC = { off: 0, auto: -0.05, on: -0.10 };
+const RC_SHC = { off: 0, auto: 0.06, low: 0.08, medium: 0.15, high: 0.25 };
+const RC_HLC_KO = { off: '끔', auto: '자동', on: '켬' }, RC_SHC_KO = { off: '끔', auto: '자동', low: '약', medium: '중', high: '강' };
 const RC_TONE_HUE = { sepia: 70, red: 28, green: 150, blue: 245, purple: 310 };   // Oklab 색상각
 const RC_FILTER_KO = { none: '없음', f1: '1', f2: '2', f3: '3', f4: '4', yellow: '노랑', orange: '주황', red: '빨강', green: '초록', blue: '파랑' };
 const RC_TONE_KO = { sepia: '세피아', red: '빨강', green: '초록', blue: '파랑', purple: '보라', bw: '흑백' };
@@ -369,6 +397,10 @@ function recipeToParams(R, opt) {
   if (!p.mono) { p.sat = clamp((1 + p.sat) * Math.pow(1.2, clamp(R.sat || 0, -4, 4)) - 1, -1, 1.5); p.hueRot = q(R.hue) * 24; }
   p.contrast = clamp(p.contrast + q(R.con) * 1.0, -1, 1);
   p.key = clamp((p.key || 0) + q(R.key), -1, 1); p.hlCon = clamp((p.hlCon || 0) + q(R.conH), -1, 1); p.shLift = clamp((p.shLift || 0) + (RC_OPT.shadowFlip ? -1 : 1) * q(R.conS), -1, 1);
+  // 하이라이트 보정과 섀도 보정: 찍을 때 노출과 계조를 바꾸는 기능이라 찍힌 사진에서는 계조의 인상만 조금 흉내 냄(RC_HLC, RC_SHC 설명 참고)
+  const hc = RC_HLC[R.hlc] || 0, sc = RC_SHC[R.shc] || 0;
+  if (hc) p.hlCon = clamp(p.hlCon + hc, -1, 1);
+  if (sc) p.shLift = clamp(p.shLift + sc, -1, 1);   // 섀도 보정은 늘 그림자를 들어 올리므로 방향 설정(shadowFlip)을 타지 않음
   if (R.toneColor === 'bw' && B.tone) { p.mono = true; p.filter = 'none'; }
   if (p.mono) p.filter = RC_FILTER_KO[R.filter] ? R.filter : 'none';
   const t = q(R.toning);
@@ -389,7 +421,7 @@ function recipeToFx(R) {
   const fx = B.fx || {}, g = [0, 20, 35, 55][clamp(R.grain | 0, 0, 3)];
   return {
     grain: clamp(g + (fx.grain || 0), 0, 100), grainSize: R.grain ? [45, 25, 45, 70][clamp(R.grainSize | 0, 0, 3)] : (fx.grainSize || 45),
-    vignette: clamp((fx.vignette || 0) - (RC_OPT.shadingFlip ? -1 : 1) * Math.sign(R.shading || 0) * 28 * Math.pow(Math.abs(R.shading || 0), 0.6), -100, 100),
+    vignette: clamp((fx.vignette || 0) - (RC_OPT.shadingFlip && !R.shadeAbs ? -1 : 1) * Math.sign(R.shading || 0) * 28 * Math.pow(Math.abs(R.shading || 0), 0.6), -100, 100),
     clarity: clamp((R.clarity || 0) * 25 + (R.base === 'hdr' ? 20 + 15 * clamp(R.hdr ?? 2, 0, 4) : 0), -100, 100),
     exposure: clamp(R.ev || 0, -2, 2)
   };
@@ -410,6 +442,8 @@ function recipeToText(R) {
   const sh = [R.wbA ? (R.wbA > 0 ? 'A' + R.wbA : 'B' + -R.wbA) : '', R.wbG ? (R.wbG > 0 ? 'G' + R.wbG : 'M' + -R.wbG) : ''].filter(Boolean).join(' ');
   L.push(`화이트 밸런스: ${wb}${sh ? ', ' + sh : ''}`);
   L.push(`노출 보정: ${rcSign(Math.round(R.ev * 10) / 10)}`);
+  if (RC_HLC_KO[R.hlc] && R.hlc !== 'off') L.push(`하이라이트 보정: ${RC_HLC_KO[R.hlc]}`);
+  if (RC_SHC_KO[R.shc] && R.shc !== 'off') L.push(`섀도 보정: ${RC_SHC_KO[R.shc]}`);
   return L.join('\n');
 }
 // 앱에 넣어 둔 예시 레시피. 모두 이 앱이 직접 정한 값이에요
@@ -424,6 +458,7 @@ const RC_EXAMPLES = [
 ];
 // 예시 레시피와 내가 저장한 레시피를 '레시피' 분류에 올림
 const rcFull = r => ({ ...RECIPE_DEFAULT, ...rcDefaults(r.base || 'standard'), ...r });
+registerLooks();   // 필름, 색 보정풍, 출처가 있는 레시피, 오리지널, 내 룩(16-looks.js). 레시피 계산에 쓰는 표가 모두 준비된 여기에서 부름
 RC_EXAMPLES.forEach(e => { const recipe = rcFull(e.r); addLook({ id: e.id, name: e.name, cat: 'recipe', sub: e.sub, kind: 'param', params: recipeToParams(recipe), recipe }); });
 store.get('myRecipes', []).forEach(m => { if (m && m.id && m.recipe) { const recipe = { ...RECIPE_DEFAULT, ...m.recipe }; addLook({ id: m.id, name: m.name, cat: 'recipe', sub: '내가 만든 레시피', kind: 'param', params: recipeToParams(recipe), recipe, mineRecipe: true }); } });
 if (state.lookId === 'r-draft') { const recipe = { ...RECIPE_DEFAULT, ...store.get('recipe', {}) }; if (RC_BASES[recipe.base]) addLook({ id: 'r-draft', name: '레시피 편집 중', cat: 'recipe', sub: '레시피 탭에서 고치는 중', kind: 'param', params: recipeToParams(recipe), recipe }); }
