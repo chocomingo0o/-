@@ -51,7 +51,7 @@
 .strip-card::after{bottom:6px}
 .strip{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:17px 14px 15px;scroll-snap-type:x proximity;scroll-padding-inline:14px;scrollbar-width:none;overscroll-behavior-x:contain}
 .strip::-webkit-scrollbar{display:none}
-.strip .film{flex:0 0 96px;scroll-snap-align:start}
+.strip .film{flex:0 0 90px;scroll-snap-align:start}
 
 /* ---------- 아래 독 ---------- */
 .dock{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;gap:6px;min-height:80px}

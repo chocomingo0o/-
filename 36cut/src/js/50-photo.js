@@ -90,6 +90,7 @@ async function openPhoto(file) {
   const url = URL.createObjectURL(file);
   try {
     const im = new Image(); im.src = url; await im.decode();
+    if (state.mode !== 'photo') setMode('photo', { focus: false });   // 찍기 화면에서 사진을 끌어다 놓거나 붙여 넣으면 현상소로 넘어감
     setImage(im, im.naturalWidth, im.naturalHeight, false);
     state.date = (await readExifDate(file)) || isoDate(new Date(file.lastModified || Date.now()));
     $('#dateValue').value = state.date;

@@ -51,6 +51,7 @@ async function camStart() {
     stream.getVideoTracks()[0].addEventListener('ended', () => { camStop(); cam.err = 'busy'; camUiSync(); });
     await camVideo.play().catch(() => {});
     cam.on = true; cam.zoom = 1; cam.ev = 0;
+    setTimeout(camSnapshotThumb, 300);
     try { cam.canFlip = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length > 1; } catch { cam.canFlip = false; }
     clearInterval(camThumbTimer);
     camThumbTimer = setInterval(() => { if (camIsLive() && !cam.recording && !document.hidden) camSnapshotThumb(); }, 6000);

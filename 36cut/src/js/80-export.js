@@ -4,11 +4,13 @@ function getDownloads() {
   if (!downloadsP) downloadsP = (async () => { try { return window.claude && typeof window.claude.use === 'function' ? await window.claude.use('downloads') : null; } catch { return null; } })();
   return downloadsP;
 }
+// 파일 저장 창(#sheet). 아래에서 올라오는 시트(필름 전체, 조절과 설정)는 86-ui-shell.js의 openSheet와 closeSheet가 맡음
 let sheetOpener = null;
-function closeSheet() {
+function closeFileSheet() {
   $('#sheet').hidden = true; $('.app').inert = false;
-  const t = sheetOpener && document.contains(sheetOpener) && !sheetOpener.disabled ? sheetOpener : $('#btnSave');
-  t.focus();
+  const ok = el => el && document.contains(el) && !el.disabled && el.offsetParent !== null;
+  const t = ok(sheetOpener) ? sheetOpener : state.mode === 'camera' ? $('#btnShutter') : $('#btnSave');
+  t.focus({ preventScroll: true });
 }
 function showSheet(title, text, opts = {}) {
   sheetOpener = opts.opener || document.activeElement;

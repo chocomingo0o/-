@@ -50,24 +50,28 @@ ln -sf "$CACHE"/android-all/*.jar "$ANDROID_JAR" "$W/android-all/"
 for n in android-all-instrumented-15-robolectric-12650502-i7.jar android-all-15-robolectric-12650502.jar; do
   [ -e "$W/android-all/$n" ] || ln -s "$ANDROID_JAR" "$W/android-all/$n"
 done
-# Robolectric의 @Config 애너테이션 기본값이 android.app.Application을 가리켜서, 시험 클래스를 읽으려면 바깥 클래스패스에도
-# 그 클래스(와 부모들)가 있어야 한다. 프레임워크 jar를 통째로 올리면 API 29로 돌릴 때 없는 클래스가 API 34 것으로
-# 채워져 버리므로 이 다섯 개만 꺼내 놓는다. 시험 안에서 쓰이는 안드로이드 클래스는 모두 Robolectric이 해당 API의 jar에서 읽는다.
-mkdir -p "$W/android-stub"
-( cd "$W/android-stub" && unzip -q -o "$ANDROID_JAR" android/app/Application.class android/content/ContextWrapper.class android/content/Context.class android/content/ComponentCallbacks2.class android/content/ComponentCallbacks.class )
-CP="$W/tests:$W/app:$W/shim:$W/config:$TESTLIB$W/android-stub"
+CP="$W/tests:$W/app:$W/shim:$W/config:$TESTLIB"
 TESTS="$(cd "$W/tests" && find . -name '*Test.class' | sed 's#^\./##; s#\.class$##; s#/#.#g' | sort | tr '\n' ' ')"
 RC=0
 for SDK in $SDKS; do
   # API 34는 미리 계측된 jar(-i7)가 있으면 그것을, 없으면 컴파일에 쓰는 일반 jar를 실행 중에 계측해서 쓴다
   PRE=true
-  ls "$W/android-all" | grep -q -- "^android-all-instrumented-.*-i7.jar$" || PRE=false
-  case "$SDK" in 34) [ -e "$W/android-all/android-all-instrumented-14-robolectric-10818077-i7.jar" ] || PRE=false ;; esac
-  echo "=== 실행: API $SDK (미리 계측된 jar: $PRE)"
+  case "$SDK" in
+    29) RT="$W/android-all/android-all-instrumented-10-robolectric-5803371-i7.jar" ;;
+    30) RT="$W/android-all/android-all-instrumented-11-robolectric-6757853-i7.jar" ;;
+    34) RT="$W/android-all/android-all-instrumented-14-robolectric-10818077-i7.jar"
+        [ -e "$RT" ] || { RT="$W/android-all/$(basename "$ANDROID_JAR")"; PRE=false; } ;;
+    *) echo "준비되지 않은 API 수준: $SDK (29, 30, 34만 됩니다)" >&2; exit 2 ;;
+  esac
+  [ -e "$RT" ] || { echo "안드로이드 런타임 jar가 없어요: $RT (tools/fetch-tools.sh --with-test)" >&2; exit 1; }
+  echo "=== 실행: API $SDK ($(basename "$RT"))"
+  # 클래스패스 끝의 $RT: JUnit이 시험 클래스를 읽을 때(메서드 시그니처에 안드로이드 클래스가 나온다) 바깥 로더가 쓸 것.
+  # 실행은 Robolectric의 샌드박스 로더가 같은 jar로 한다. 꼭 "같은 API의 jar"여야 한다: 다른 API의 jar를 두면
+  # 그 API에 없는 클래스가 여기서 채워져서 "API 29에 없는 클래스를 건드렸다"는 오류를 놓친다.
   set +e
   java -Drobolectric.offline=true -Drobolectric.dependency.dir="$W/android-all" -Drobolectric.enabledSdks="$SDK" \
        -Drobolectric.usePreinstrumentedJars=$PRE -Drobolectric.logging=stdout -Dfilm36.test.verbose=$VERBOSE -Dfilm36.test.apk="$APK" \
-       -Djava.awt.headless=true -cp "$CP" kr.film36.darkroom.TestMain $TESTS > "$W/run-$SDK.log" 2>&1
+       -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP$RT" kr.film36.darkroom.TestMain $TESTS > "$W/run-$SDK.log" 2>&1
   R=$?
   set -e
   if [ $VERBOSE -eq 1 ] || [ $R -ne 0 ]; then grep -v '^Picked up ' "$W/run-$SDK.log"; else grep -E '^(RESULT|FAIL|SKIP)' "$W/run-$SDK.log"; fi

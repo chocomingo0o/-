@@ -15,11 +15,6 @@ function bindUI() {
     if (g === 'adjust') { rcEvApplied = 0; store.set('rcEvApplied', 0); }
   }));
   $('#btnReroll').addEventListener('click', () => { state.seed = (Math.random() * 1e9) >>> 0; persist(); requestRender(); toast('새 롤을 넣었어요.'); });
-  $('#filmNote').addEventListener('click', () => {
-    const l = looks.get(state.lookId); if (!l || state.cat === l.cat || state.cat === 'all') return;
-    state.cat = l.cat; renderCats(); renderFilms();
-    const el = $(`.film[data-id="${CSS.escape(l.id)}"]`, filmsEl); if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  });
 
   // 마감
   $('#dateOn').checked = state.finish.dateOn;
@@ -34,12 +29,11 @@ function bindUI() {
 
   // 탭
   const tabs = $$('.tab');
-  const pick = t => { tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = !on; }); };
   tabs.forEach((t, i) => {
-    t.addEventListener('click', () => pick(t));
+    t.addEventListener('click', () => pickTab(t));
     t.addEventListener('keydown', e => {
       const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); e.preventDefault(); }
+      if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; pickTab(n); n.focus({ preventScroll: true }); e.preventDefault(); }
     });
   });
 
@@ -48,13 +42,12 @@ function bindUI() {
   $('#badgeClose').addEventListener('click', () => { badgeClosed = true; $('#sampleBadge').hidden = true; });
   $('#fileInput').addEventListener('change', e => { openPhoto(e.target.files[0]); e.target.value = ''; });
   $('#lutInput').addEventListener('change', e => { if (e.target.files[0]) importLut(e.target.files[0]); e.target.value = ''; });
-  $('#btnSave').addEventListener('click', exportPhoto);
+  $('#btnSave').addEventListener('click', () => exportPhoto());
   $('#btnSaveLook').addEventListener('click', saveMyLook);
   $('#btnHald').addEventListener('click', exportHald);
   $('#btnCube').addEventListener('click', exportCube);
-  $('#sheetClose').addEventListener('click', closeSheet);
-  $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+  $('#sheetClose').addEventListener('click', closeFileSheet);
+  $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeFileSheet(); });   // Esc와 뒤로 가기는 86-ui-shell.js의 uiBack이 받음
   $('#sheetCopy').addEventListener('click', async () => {
     const ta = $('#sheetTextarea');
     try { await navigator.clipboard.writeText(ta.value); toast('복사했어요.'); }

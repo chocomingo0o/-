@@ -90,6 +90,9 @@ input[type=range]:focus-visible::-moz-range-thumb{box-shadow:0 0 0 3px var(--acc
 .film-fav[aria-pressed="true"] svg{fill:currentColor}
 .film-fav:focus-visible{outline:none}
 .film-fav:focus-visible > span{outline:2px solid var(--accent-on-dark);outline-offset:2px}
+.film.err canvas{opacity:.3}
+.film.err .film-pick::before{content:"불러오기 실패";position:absolute;left:0;right:0;top:0;aspect-ratio:3/2;display:grid;place-items:center;font-size:11px;font-weight:500;color:var(--on-dark);pointer-events:none}
+.films .film.err .film-pick::before{color:var(--fg)}
 .film.add .addbox{aspect-ratio:3/2;border:1.5px dashed var(--line-strong);border-radius:7px;display:grid;place-items:center;color:var(--muted)}
 /* 어두운 필름 띠 위에서는 글자와 강조색을 밝게 */
 .strip .film-pick{text-align:center;gap:7px}

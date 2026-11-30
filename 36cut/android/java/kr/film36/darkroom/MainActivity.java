@@ -503,10 +503,12 @@ public class MainActivity extends Activity {
         final Map<String, OutputStream> outs = new HashMap<String, OutputStream>();
         final Map<String, Boolean> videos = new HashMap<String, Boolean>();   // v1.2: 내용이 한 번이라도 쓰인 동영상인지
         int seq = 0;
+        boolean dead;               // v1.2: 페이지가 사라져 정리가 끝난 브리지. 더는 파일을 열지 않는다.
 
         /** @return "f1", "f2" 같은 번호표. 실패하면 "" */
         @JavascriptInterface
         public synchronized String open(String filename, String mime) {
+            if (dead) return "";
             try {
                 String name = filename == null ? "36cut" : filename.replaceAll("[\\\\/:*?\"<>|]", "_");
                 if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
@@ -653,6 +655,7 @@ public class MainActivity extends Activity {
          * 나머지(사진, 묶음 파일)는 잘리면 쓸 수 없으니 지운다.
          */
         synchronized void finishAll() {
+            dead = true;
             for (String id : new ArrayList<String>(uris.keySet())) {
                 if (Boolean.TRUE.equals(videos.get(id))) close(id);
                 else abort(id);
