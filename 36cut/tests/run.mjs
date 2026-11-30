@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 // 36컷 현상소 화면 시험. 시험 틀 없이 Node와 Playwright만 쓴다.
 //   node tests/run.mjs                 모든 시험을 돌리고 PASS/FAIL을 찍는다. 하나라도 실패하면 종료 코드 1
-//   FILM36_SHOTS=폴더 node tests/run.mjs   화면 사진을 그 폴더에 남긴다(기본값은 임시 폴더의 36cut-shots)
+//   FILM36_SHOTS=폴더 node tests/run.mjs   화면 사진을 그 폴더에 남긴다(기본값은 작업용 임시 폴더의 ui/shots)
 // 헤드리스 크로미움에 가짜 카메라와 SwiftShader WebGL2를 붙여 www/index.html을 연다.
 // 앱 안의 함수는 밖에서 부를 수 없으므로 화면(DOM)과 가짜 안드로이드 브리지로만 확인한다.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,7 +20,7 @@ function loadPlaywright() {
 const { chromium } = loadPlaywright();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WWW = path.join(ROOT, 'www');
-const SHOTS = process.env.FILM36_SHOTS || path.join(os.tmpdir(), '36cut-shots');
+const SHOTS = process.env.FILM36_SHOTS || '/tmp/claude-0/-home-user--/36b12890-5944-53f9-927e-1879bc113a09/scratchpad/ui/shots';
 fs.mkdirSync(SHOTS, { recursive: true });
 
 /* ---------- 작은 정적 서버 ---------- */

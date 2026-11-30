@@ -89,11 +89,10 @@
 .photo-actions{display:flex;gap:8px;justify-content:center;width:100%}
 .photo-actions .btn{flex:1 1 0;max-width:150px;padding-inline:8px}
 
-/* ---------- 세로 휴대폰: 시트가 열리면 뷰파인더가 줄고 필름 띠와 독은 시트 뒤로 숨는다 ---------- */
+/* ---------- 세로 휴대폰: 시트가 열리면 뷰파인더가 줄고 필름 띠와 독은 시트에 덮인다(덮인 동안은 86-ui-shell.js가 inert로 묶어 둠) ---------- */
 @media (max-width:899.98px) and (min-height:500px),(max-width:559.98px){
   .app:not([data-sheet="none"]) .stage{flex:0 0 var(--stage-compact)}
   body.typing .app:not([data-sheet="none"]) .stage{flex-basis:clamp(120px,22vh,340px)}
-  .app:not([data-sheet="none"]) .lower{visibility:hidden;transition:visibility 0s .28s}
   /* 줄어든 뷰파인더에는 그림만 남김 */
   .app:not([data-sheet="none"]) .vf-cam > :not(.cam-rec):not(.cam-count):not(.cam-msg):not(.cam-flash):not(.cam-grid),
   .app:not([data-sheet="none"]) .hint{display:none}

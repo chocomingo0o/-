@@ -44,12 +44,15 @@ function setMode(mode, opt = {}) {
 
 /* ---- 아래에서 올라오는 시트 ---- */
 const sheetEl = name => name === 'films' ? $('#filmSheet') : name === 'panel' ? $('#panel') : null;
+// 휴대폰 배치에서는 시트가 필름 띠와 독을 덮는다. 덮인 동안에는 초점도 화면 낭독기도 그리로 가지 않게 묶어 둠.
+// (숨기지는 않는다. 시트에서 필름을 고르면 그 뒤의 필름 이름과 띠도 바로 따라 바뀌어 있어야 하므로)
+function syncCovered() { $('.lower').inert = appEl.dataset.sheet !== 'none' && !mqWide.matches; }
 function openSheet(name, opener) {
   if (name !== 'films' && name !== 'panel') return;
   if (name === 'panel' && mqWide.matches) return;            // 넓은 화면에서는 패널이 늘 보임
   if (appEl.dataset.sheet === name) return;
   if (appEl.dataset.sheet === 'none') bsOpener = opener || document.activeElement;
-  appEl.dataset.sheet = name;
+  appEl.dataset.sheet = name; syncCovered();
   $('#btnPanel').setAttribute('aria-expanded', String(name === 'panel'));
   $('#btnAllFilms').setAttribute('aria-expanded', String(name === 'films'));
   clearTimeout(gridTimer);
@@ -62,7 +65,7 @@ function openSheet(name, opener) {
 }
 function closeSheet() {
   const was = appEl.dataset.sheet; if (was === 'none') return false;
-  appEl.dataset.sheet = 'none';
+  appEl.dataset.sheet = 'none'; syncCovered();
   $('#btnPanel').setAttribute('aria-expanded', 'false'); $('#btnAllFilms').setAttribute('aria-expanded', 'false');
   clearTimeout(gridTimer);
   if (was === 'films') gridTimer = setTimeout(() => { gridLive = false; clearGrid(); }, 320);   // 닫히는 움직임이 끝난 뒤 격자를 비워 메모리를 돌려줌
@@ -137,7 +140,7 @@ function bindShell() {
     head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
   }
   // 넓은 화면으로 바뀌면 패널 시트 상태를 정리
-  const onWide = () => { if (mqWide.matches && appEl.dataset.sheet === 'panel') closeSheet(); requestRender(); camUiSync(); };
+  const onWide = () => { if (mqWide.matches && appEl.dataset.sheet === 'panel') closeSheet(); syncCovered(); requestRender(); camUiSync(); };
   if (mqWide.addEventListener) mqWide.addEventListener('change', onWide); else if (mqWide.addListener) mqWide.addListener(onWide);
   // 테마
   $$('input[name="theme"]').forEach(r => r.addEventListener('change', () => { if (r.checked) applyTheme(r.value, true); }));

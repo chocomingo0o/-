@@ -178,11 +178,10 @@ svg.i{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-
 .photo-actions{display:flex;gap:8px;justify-content:center;width:100%}
 .photo-actions .btn{flex:1 1 0;max-width:150px;padding-inline:8px}
 
-/* ---------- 세로 휴대폰: 시트가 열리면 뷰파인더가 줄고 필름 띠와 독은 시트 뒤로 숨는다 ---------- */
+/* ---------- 세로 휴대폰: 시트가 열리면 뷰파인더가 줄고 필름 띠와 독은 시트에 덮인다(덮인 동안은 86-ui-shell.js가 inert로 묶어 둠) ---------- */
 @media (max-width:899.98px) and (min-height:500px),(max-width:559.98px){
   .app:not([data-sheet="none"]) .stage{flex:0 0 var(--stage-compact)}
   body.typing .app:not([data-sheet="none"]) .stage{flex-basis:clamp(120px,22vh,340px)}
-  .app:not([data-sheet="none"]) .lower{visibility:hidden;transition:visibility 0s .28s}
   /* 줄어든 뷰파인더에는 그림만 남김 */
   .app:not([data-sheet="none"]) .vf-cam > :not(.cam-rec):not(.cam-count):not(.cam-msg):not(.cam-flash):not(.cam-grid),
   .app:not([data-sheet="none"]) .hint{display:none}
@@ -2194,7 +2193,7 @@ const cam = {
   lastShot: null,
   previewCap: 1280
 };
-let camStream = null, camVideo = null, camFrame = null, camThumbTimer = 0, camRecTimer = 0, camCountTimer = 0;
+let camStream = null, camVideo = null, camFrame = null, camRecTimer = 0, camCountTimer = 0;
 const camErrOf = e => ({ NotAllowedError: 'denied', SecurityError: 'denied', NotFoundError: 'notfound', OverconstrainedError: 'notfound', NotReadableError: 'busy', AbortError: 'busy' })[e && e.name] || 'failed';
 function camIsLive() { return cam.on && !!camVideo && camVideo.readyState >= 2; }
 function camStubLayout() {
@@ -2220,20 +2219,17 @@ async function camStart() {
     camVideo.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
     camVideo.srcObject = stream; camFrame.appendChild(camVideo);
     $('#camHost').textContent = ''; $('#camHost').appendChild(camFrame);
-    camVideo.addEventListener('loadeddata', () => { camStubLayout(); camUiSync(); camSnapshotThumb(); });
+    camVideo.addEventListener('loadeddata', () => { camStubLayout(); camUiSync(); });
     camVideo.addEventListener('resize', () => { camStubLayout(); camUiSync(); });
     stream.getVideoTracks()[0].addEventListener('ended', () => { camStop(); cam.err = 'busy'; camUiSync(); });
     await camVideo.play().catch(() => {});
     cam.on = true; cam.zoom = 1; cam.ev = 0;
-    setTimeout(camSnapshotThumb, 300);
     try { cam.canFlip = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length > 1; } catch { cam.canFlip = false; }
-    clearInterval(camThumbTimer);
-    camThumbTimer = setInterval(() => { if (camIsLive() && !cam.recording && !document.hidden) camSnapshotThumb(); }, 6000);
   } catch (e) { console.warn('camera', e && e.name); cam.err = camErrOf(e); }
   cam.starting = false; camStubLayout(); camUiSync();
 }
 function camStop() {
-  clearInterval(camThumbTimer); clearInterval(camRecTimer); clearTimeout(camCountTimer);
+  clearInterval(camRecTimer); clearTimeout(camCountTimer);
   if (camStream) camStream.getTracks().forEach(t => t.stop());
   camStream = null; camVideo = null; camFrame = null; $('#camHost').textContent = '';
   cam.on = false; cam.starting = false; cam.recording = false; cam.busy = false; cam.countdown = 0; cam.torch = false; cam.locked = false;
@@ -2275,16 +2271,9 @@ async function camShutter() {
   const tick = () => { cam.countdown--; if (cam.countdown <= 0) fire(); else { camUiCountdown(cam.countdown); camCountTimer = setTimeout(tick, 1000); } };
   camCountTimer = setTimeout(tick, 1000);
 }
-// 지금 카메라 화면의 가운데를 3:2로 잘라 썸네일 바탕으로 올림
-function camSnapshotThumb() {
-  if (!camIsLive() || !gl || gl.isContextLost()) return;
-  const t = document.createElement('canvas'); t.width = 192; t.height = 128;
-  const vw = camVideo.videoWidth, vh = camVideo.videoHeight, r = Math.max(192 / vw, 128 / vh);
-  t.getContext('2d').drawImage(camVideo, (192 - vw * r) / 2, (128 - vh * r) / 2, vw * r, vh * r);
-  if (camThumbTex) gl.deleteTexture(camThumbTex);
-  camThumbTex = uploadPhoto(t, false);
-  markThumbsDirty();
-}
+// 썸네일 바탕을 카메라 화면으로 바꾸는 자리(명세 6.7). 대역은 아무것도 올리지 않아서 camThumbTex가 비어 있고,
+// 그래서 thumbSource()가 예시 장면이나 마지막에 연 사진을 돌려준다. 카메라 엔진은 여기서 192×128 그림을 camThumbTex에 올리고 markThumbsDirty()를 부르면 된다
+function camSnapshotThumb() { /* 대역: 하는 일 없음 */ }
 let camResume = false;   // 화면이 가려져서 껐던 카메라를 돌아왔을 때 다시 켤지
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { camResume = cam.on; if (cam.on) camStop(); }
@@ -3098,12 +3087,15 @@ function setMode(mode, opt = {}) {
 
 /* ---- 아래에서 올라오는 시트 ---- */
 const sheetEl = name => name === 'films' ? $('#filmSheet') : name === 'panel' ? $('#panel') : null;
+// 휴대폰 배치에서는 시트가 필름 띠와 독을 덮는다. 덮인 동안에는 초점도 화면 낭독기도 그리로 가지 않게 묶어 둠.
+// (숨기지는 않는다. 시트에서 필름을 고르면 그 뒤의 필름 이름과 띠도 바로 따라 바뀌어 있어야 하므로)
+function syncCovered() { $('.lower').inert = appEl.dataset.sheet !== 'none' && !mqWide.matches; }
 function openSheet(name, opener) {
   if (name !== 'films' && name !== 'panel') return;
   if (name === 'panel' && mqWide.matches) return;            // 넓은 화면에서는 패널이 늘 보임
   if (appEl.dataset.sheet === name) return;
   if (appEl.dataset.sheet === 'none') bsOpener = opener || document.activeElement;
-  appEl.dataset.sheet = name;
+  appEl.dataset.sheet = name; syncCovered();
   $('#btnPanel').setAttribute('aria-expanded', String(name === 'panel'));
   $('#btnAllFilms').setAttribute('aria-expanded', String(name === 'films'));
   clearTimeout(gridTimer);
@@ -3116,7 +3108,7 @@ function openSheet(name, opener) {
 }
 function closeSheet() {
   const was = appEl.dataset.sheet; if (was === 'none') return false;
-  appEl.dataset.sheet = 'none';
+  appEl.dataset.sheet = 'none'; syncCovered();
   $('#btnPanel').setAttribute('aria-expanded', 'false'); $('#btnAllFilms').setAttribute('aria-expanded', 'false');
   clearTimeout(gridTimer);
   if (was === 'films') gridTimer = setTimeout(() => { gridLive = false; clearGrid(); }, 320);   // 닫히는 움직임이 끝난 뒤 격자를 비워 메모리를 돌려줌
@@ -3191,7 +3183,7 @@ function bindShell() {
     head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
   }
   // 넓은 화면으로 바뀌면 패널 시트 상태를 정리
-  const onWide = () => { if (mqWide.matches && appEl.dataset.sheet === 'panel') closeSheet(); requestRender(); camUiSync(); };
+  const onWide = () => { if (mqWide.matches && appEl.dataset.sheet === 'panel') closeSheet(); syncCovered(); requestRender(); camUiSync(); };
   if (mqWide.addEventListener) mqWide.addEventListener('change', onWide); else if (mqWide.addListener) mqWide.addListener(onWide);
   // 테마
   $$('input[name="theme"]').forEach(r => r.addEventListener('change', () => { if (r.checked) applyTheme(r.value, true); }));
