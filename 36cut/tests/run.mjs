@@ -990,7 +990,8 @@ if (want('video')) {
     await waitToast(page, /동영상을 저장했어요\. \(1280×960\)/);
     const rec = await page.evaluate(() => ({ opt: window.__rec.at(-1).opt, types: window.__types }));
     must(rec.opt.videoBitsPerSecond === Math.round(1280 * 960 * 30 * 0.16), '녹화 설정: ' + JSON.stringify(rec.opt));
-    must(rec.types.includes('video/mp4;codecs="avc1.640032,mp4a.40.2"'), '1280×960인데 H.264 레벨 5.0 형식을 묻지 않았어요: ' + [...new Set(rec.types)].join(' | '));
+    // 1280×960은 16×16 블록 4800개라 레벨 4.0(8192개까지)에 들어감. 더 높은 레벨을 괜히 청하지 않아야 함
+    must(rec.types.includes('video/mp4;codecs="avc1.640028,mp4a.40.2"') && !rec.types.some(t => /avc1\.6400(2A|3\d)/.test(t)), '1280×960인데 H.264 레벨 4.0이 아닌 형식을 물었어요: ' + [...new Set(rec.types)].join(' | '));
     await page.click('#camAspect');
     must(await page.locator('#camAspect').innerText() === '9:16', '9:16으로 돌아오지 않았어요');
     const g1080 = await setQ('1080p'), g720 = await setQ('720p');
