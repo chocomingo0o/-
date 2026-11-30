@@ -349,6 +349,132 @@ await check('빌드 결과가 src와 같음', async () => { execFileSync('node',
   await ctx.close();
 }
 
+/* ---- v1.1부터 있던 기능이 새 뼈대에서도 그대로 도는지(넓은 화면: 조절 패널이 늘 보임) ---- */
+{
+  const lutReqs = [];
+  const { ctx, page, errors } = await open({ width: 1280, height: 800, mode: 'photo' });
+  page.on('request', q => { if (q.url().includes('/luts/')) lutReqs.push(q.url()); });
+  const savedFile = (page, i) => page.evaluate(async i => {
+    const s = window.__saved.at(i); if (!s) return null; const bytes = [];
+    for (const part of s.parts) { const bin = atob(part); for (let k = 0; k < bin.length; k++) bytes.push(bin.charCodeAt(k)); }
+    const u8 = new Uint8Array(bytes); let w = 0, h = 0;
+    if (s.mime.startsWith('image/')) { const bmp = await createImageBitmap(new Blob([u8], { type: s.mime })); w = bmp.width; h = bmp.height; }
+    return { name: s.name, mime: s.mime, size: u8.length, head: [...u8.slice(0, 4)], w, h };
+  }, i);
+  const waitSaved = (page, n) => page.waitForFunction(n => window.__saved.length >= n, n, { timeout: 20000 });
+  await check('LUT은 보이는 필름만 받아 옴(시작할 때 모두 받지 않음)', async () => {
+    await waitHashChange(page, 'empty'); await settle(page, 1500);
+    const total = await page.evaluate(() => document.querySelectorAll('#strip .film[data-id]').length);
+    const got = await page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.includes('/luts/')).length);
+    must(got > 0 && got <= 16 && got < total, `필름 ${total}개 가운데 LUT ${got}개를 받았어요`);
+    must(await page.locator('#loadState').innerText() === '', '실패가 없는데 불러오기 알림이 있어요');
+    return `필름 ${total}개 가운데 ${got}개만 받음`;
+  });
+  await check('나눠 보기와 원본 보기가 미리보기를 바꿈', async () => {
+    const a = await viewHash(page);
+    await page.click('#btnSplit'); const b = await waitHashChange(page, a);
+    must(await page.getAttribute('#btnSplit', 'aria-pressed') === 'true', '나눠 보기 표시가 없어요');
+    await page.click('#btnCompare'); const c = await waitHashChange(page, b);
+    must(await page.getAttribute('#btnCompare', 'aria-pressed') === 'true' && await page.getAttribute('#btnSplit', 'aria-pressed') === 'false', '원본 보기로 넘어가지 않았어요');
+    await page.click('#btnCompare'); await waitHashChange(page, c);
+    must(await viewHash(page) === a, '비교를 끄면 처음 그림으로 돌아와야 해요');
+  });
+  await check('사진을 끌어다 놓거나 붙여 넣으면 열림', async () => {
+    const give = (kind, w, h) => page.evaluate(async ([kind, w, h]) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#8a6'; x.fillRect(0, 0, w, h); x.fillStyle = '#259'; x.fillRect(0, 0, w / 2, h / 2);
+      const blob = await new Promise(r => c.toBlob(r, 'image/png')), dt = new DataTransfer(); dt.items.add(new File([blob], 'p.png', { type: 'image/png' }));
+      if (kind === 'drop') window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      else document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }));
+    }, [kind, w, h]);
+    let before = await viewHash(page);
+    await give('drop', 300, 200); before = await waitHashChange(page, before);
+    must(await page.evaluate(() => document.querySelector('#sampleBadge').hidden), '끌어다 놓은 뒤에도 예시 장면 안내가 보여요');
+    await give('paste', 200, 300); await waitHashChange(page, before);
+  });
+  await check('날짜 각인과 테두리가 저장한 사진에 들어감', async () => {
+    await page.setInputFiles('#fileInput', { name: 'test.jpg', mimeType: 'image/jpeg', buffer: await makeJpeg(page, 600, 400) });
+    await settle(page, 600);
+    await page.click('#tab-finish');
+    let before = await viewHash(page);
+    await page.locator('#dateOn').check(); before = await waitHashChange(page, before);
+    await page.locator('input[name="frame"][value="instant"]').check({ force: true }); await waitHashChange(page, before);
+    await page.click('#btnSave'); await waitSaved(page, 1);
+    const f = await savedFile(page, -1);
+    must(f.mime === 'image/jpeg' && f.w > 600 && f.h > 400, `테두리를 넣었는데 크기가 ${f.w}x${f.h}`);
+    await page.waitForFunction(() => !document.querySelector('#btnSave').disabled);
+    await page.locator('input[name="frame"][value="none"]').check({ force: true }); await page.locator('#dateOn').uncheck();
+    return `${f.w}x${f.h}`;
+  });
+  await check('새 롤 넣기: 남은 컷이 36으로 돌아감', async () => {
+    await page.click('#tab-camera');
+    must(await page.locator('#rollLeft').innerText() === '35', '한 장 저장한 뒤 남은 컷이 35가 아니에요: ' + await page.locator('#rollLeft').innerText());
+    await page.click('#btnNewRoll');
+    must(await page.locator('#rollLeft').innerText() === '36', '새 롤을 넣었는데 36이 아니에요');
+    must(await page.evaluate(() => JSON.parse(localStorage.getItem('film36.frameNo'))) === 37, '컷 번호가 다음 롤의 첫 컷이 아니에요');
+    must((await page.locator('#edgeFrame').innerText()).includes('37A'), '필름 가장자리 번호가 안 바뀌었어요');
+  });
+  await check('룩 만들기: 내 룩 저장, Hald PNG와 .cube 내보내기', async () => {
+    await page.click('#tab-look');
+    must(await page.locator('#btnSaveLook').isDisabled(), '필름 시뮬레이션을 고른 채로는 저장 버튼이 꺼져 있어야 해요');
+    const before = await viewHash(page);
+    await page.locator('#lkMono').check(); await waitHashChange(page, before);   // 값을 바꾸면 편집 중 룩이 생김
+    must((await page.locator('#filmNowName').innerText()) === '편집 중', '편집 중 룩이 골라지지 않았어요');
+    await page.fill('#lkName', '시험 룩'); await page.click('#btnSaveLook');
+    const mine = await page.evaluate(() => JSON.parse(localStorage.getItem('film36.myLooks')));
+    must(mine && mine.length === 1 && mine[0].name === '시험 룩', '내 룩이 저장되지 않았어요');
+    must(await page.locator(`#strip .film[data-id="${mine[0].id}"] .film-pick`).getAttribute('aria-pressed') === 'true', '저장한 룩이 필름 띠에서 골라지지 않았어요');
+    let n = await page.evaluate(() => window.__saved.length);
+    await page.click('#btnHald'); await waitSaved(page, n + 1);
+    let f = await savedFile(page, -1); must(f.mime === 'image/png' && f.w === 512 && f.h === 512, `Hald: ${f.mime} ${f.w}x${f.h}`);
+    await page.click('#btnCube'); await waitSaved(page, n + 2);
+    f = await savedFile(page, -1); must(/_cube\.zip$/.test(f.name) && f.head.join() === '80,75,3,4', '.cube zip: ' + f.name + ' ' + f.head.join());
+    must(!errors.length, errors.join(' | '));
+  });
+  await check('레시피: 글 붙여 읽기와 내 레시피 저장', async () => {
+    await page.click('#tab-recipe');
+    await page.fill('#rcText', 'Positive Film\nSaturation: +2\nContrast: +1\nSharpness: -1');
+    const before = await viewHash(page);
+    await page.click('#btnRcParse');
+    must((await page.locator('#rcReport').innerText()).includes('읽었어요'), '읽은 결과: ' + await page.locator('#rcReport').innerText());
+    await waitHashChange(page, before);
+    await page.fill('#rcName', '시험 레시피'); await page.click('#btnRcSave');
+    const mine = await page.evaluate(() => JSON.parse(localStorage.getItem('film36.myRecipes')));
+    must(mine && mine.length === 1 && mine[0].name === '시험 레시피', '내 레시피가 저장되지 않았어요');
+    must((await page.locator('#filmNowName').innerText()) === '시험 레시피', '필름 이름 줄: ' + await page.locator('#filmNowName').innerText());
+    must(!errors.length, errors.join(' | '));
+  });
+  await check('LUT 가져오기(.cube): 가져온 LUT 분류가 생기고 골라짐', async () => {
+    const lines = ['TITLE "뒤집기"', 'LUT_3D_SIZE 2'];
+    for (let b = 0; b < 2; b++) for (let g = 0; g < 2; g++) for (let r = 0; r < 2; r++) lines.push(`${1 - r} ${1 - g} ${1 - b}`);
+    const before = await viewHash(page);
+    await page.setInputFiles('#lutInput', { name: 'invert.cube', mimeType: 'application/octet-stream', buffer: Buffer.from(lines.join('\n') + '\n') });
+    await waitHashChange(page, before);
+    must((await page.locator('#filmNowName').innerText()) === '뒤집기', '필름 이름 줄: ' + await page.locator('#filmNowName').innerText());
+    await page.click('#btnAllFilms'); await settle(page, 400);
+    must(await page.getAttribute('#cats .cat[data-cat="import"]', 'aria-pressed') === 'true', '가져온 LUT 분류가 골라지지 않았어요');
+    must(await page.locator('#films .film[data-id^="imp-"] .film-fav').count() === 0, '가져온 LUT에는 별이 없어야 해요');
+    await page.keyboard.press('Escape'); must(await sheetOf(page) === 'none', 'Esc로 필름 전체가 닫히지 않았어요');
+    must(!errors.length, errors.join(' | '));
+  });
+  await check('볼륨 키 창구: 현상소에서는 받지 않고, 찍기 화면에서는 셔터로 받음. 뒤로 가기는 녹화를 멈춤', async () => {
+    must(await page.evaluate(() => window.film36Key('shutter')) === false, '현상소에서 셔터 키를 받았어요');
+    await page.click('#btnToCamera');
+    await page.waitForFunction(() => document.querySelector('.app').dataset.mode === 'camera' && document.querySelector('#camMsg').hidden, null, { timeout: 8000 });
+    must(await page.evaluate(() => window.film36Key('shutter')) === true, '찍기 화면에서 셔터 키를 받지 않았어요');
+    must(await page.evaluate(() => window.film36Key('other')) === false, '모르는 키를 받았어요');
+    await page.waitForFunction(() => !document.querySelector('#btnKindVideo').disabled, null, { timeout: 15000 });
+    await page.click('#btnKindVideo');
+    await page.waitForFunction(() => document.querySelector('.app').dataset.kind === 'video' && document.querySelector('#camMsg').hidden && !document.querySelector('#btnKindVideo').disabled, null, { timeout: 8000 });
+    await page.click('#btnShutter');
+    await page.waitForFunction(() => document.querySelector('.app').dataset.rec === '1' && !document.querySelector('#camRec').hidden, null, { timeout: 5000 });
+    must(await page.evaluate(() => document.querySelector('#camAspect').disabled && document.querySelector('#btnAlbum').disabled), '녹화 중인데 비율과 현상소 버튼이 잠기지 않았어요');
+    must(await page.evaluate(() => window.film36Back()) === true, '뒤로 가기가 녹화를 멈추지 않았어요');
+    await page.waitForFunction(() => document.querySelector('.app').dataset.rec === '0', null, { timeout: 15000 });
+    must(!errors.length, errors.join(' | '));
+  });
+  await ctx.close();
+}
+
 /* ---- 카메라를 쓸 수 없는 환경: 권한을 묻기 전에는 켜기 카드만 ---- */
 {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 });

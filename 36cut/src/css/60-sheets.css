@@ -15,6 +15,7 @@ body.typing .bsheet{top:calc(10px + clamp(120px,22vh,340px) + 8px)}
   .panel{transform:none;visibility:visible;transition:none}
   .panel .sheet-head{display:none}
   .panel .tabs{padding-top:4px}
+  .panel .tab{flex:1 0 auto;padding-inline:8px}   /* 420px 기둥에 일곱 탭이 한 줄로 다 보이게 */
   .film-sheet{z-index:21;transform:translateY(18px);opacity:0;transition:transform .22s var(--ease),opacity .18s,visibility 0s .22s}
   .app[data-sheet="films"] #filmSheet{opacity:1;transition:transform .22s var(--ease),opacity .18s,visibility 0s}
   .grab{display:none}

@@ -46,7 +46,8 @@ function setMode(mode, opt = {}) {
 const sheetEl = name => name === 'films' ? $('#filmSheet') : name === 'panel' ? $('#panel') : null;
 // 휴대폰 배치에서는 시트가 필름 띠와 독을 덮는다. 덮인 동안에는 초점도 화면 낭독기도 그리로 가지 않게 묶어 둠.
 // (숨기지는 않는다. 시트에서 필름을 고르면 그 뒤의 필름 이름과 띠도 바로 따라 바뀌어 있어야 하므로)
-function syncCovered() { $('.lower').inert = appEl.dataset.sheet !== 'none' && !mqWide.matches; }
+// 알림은 뷰파인더 아래 가장자리에 맞춰 띄우는데, 시트가 오르내리면 그 자리가 바뀌므로 떠 있던 알림은 거둠
+function syncCovered() { $('.lower').inert = appEl.dataset.sheet !== 'none' && !mqWide.matches; $('#toast').hidden = true; }
 function openSheet(name, opener) {
   if (name !== 'films' && name !== 'panel') return;
   if (name === 'panel' && mqWide.matches) return;            // 넓은 화면에서는 패널이 늘 보임

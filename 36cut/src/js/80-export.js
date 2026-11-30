@@ -22,10 +22,11 @@ function showSheet(title, text, opts = {}) {
   if (opts.text) ta.value = opts.text;
   $('.app').inert = true; $('#sheet').hidden = false; $('#sheetClose').focus();
 }
-async function offerFile(filename, blob, fallback) {
+// said: 저장에 성공했을 때 띄울 말(비우면 '저장했어요.')
+async function offerFile(filename, blob, fallback, said = '저장했어요.') {
   const dl = await getDownloads();
   if (dl) {
-    try { const r = await dl.save({ filename, data: blob }); if (!r || r.status === 'saved') toast('저장했어요.'); return true; }
+    try { const r = await dl.save({ filename, data: blob }); if (!r || r.status === 'saved') toast(said); return true; }
     catch (e) {
       const code = e && e.code;
       if (code === 'declined') { toast('저장을 취소했어요.'); return false; }
@@ -38,18 +39,22 @@ async function offerFile(filename, blob, fallback) {
     const u = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 60000);
-    toast('저장했어요.'); return true;
+    toast(said); return true;
   }
   fallback();
   return false;
 }
 let exporting = false;
-async function exportPhoto() {
-  if (exporting || !gl || !P || !img.full) return;
+// 지금 사진(img)에 고른 필름, 효과, 날짜 각인, 테두리, 저장 크기를 입혀 JPEG로 저장한다. 저장했으면 true, 아니면 false.
+// opt.auto: 카메라가 방금 찍은 사진을 바로 저장할 때(명세 6.4). 하는 일은 같고 알림 문구만 촬영에 맞게 바뀐다.
+// GL 캔버스를 통째로 쓰므로, 카메라 엔진은 부르기 전에 실시간 그리기를 멈추고 끝난 뒤 이어야 한다
+async function exportPhoto(opt = {}) {
+  const auto = !!(opt && opt.auto);
+  if (exporting || !gl || !P || !img.full) return false;
   const cur = looks.get(state.lookId);
-  if (cur && cur.status !== 'ready') { toast(cur.status === 'error' ? '필름 색을 불러오지 못했어요. 필름을 다시 누른 뒤 저장해 주세요.' : '필름 색을 불러오는 중이에요. 잠시 뒤 다시 저장해 주세요.'); return; }
-  exporting = true; $('#btnSave').disabled = true; toast('사진을 만드는 중이에요.');
-  let fullTex = null;
+  if (cur && cur.status !== 'ready') { toast(cur.status === 'error' ? '필름 색을 불러오지 못했어요. 필름을 다시 누른 뒤 저장해 주세요.' : '필름 색을 불러오는 중이에요. 잠시 뒤 다시 저장해 주세요.'); return false; }
+  exporting = true; $('#btnSave').disabled = true; if (!auto) toast('사진을 만드는 중이에요.');
+  let fullTex = null, saved = false;
   try {
     await new Promise(r => setTimeout(r, 30));
     const lay = layoutFor(img.w, img.h, state.finish.frame);
@@ -80,14 +85,16 @@ async function exportPhoto() {
     if (!blob) throw new Error('blob');
     const d = (state.date || isoDate(new Date())).replace(/-/g, '');
     const ok = await offerFile(`36cut_${d}_${String(state.frameNo).padStart(2, '0')}.jpg`, blob,
-      () => showSheet('사진 저장', '이 화면에서는 바로 내려받기를 할 수 없어요. 아래 사진을 길게 누르거나 오른쪽 클릭해서 저장해 주세요.', { blob, opener: $('#btnSave') }));
-    if (ok) { state.frameNo++; store.set('frameNo', state.frameNo); }
+      () => showSheet('사진 저장', '이 화면에서는 바로 내려받기를 할 수 없어요. 아래 사진을 길게 누르거나 오른쪽 클릭해서 저장해 주세요.', { blob, opener: auto ? $('#btnShutter') : $('#btnSave') }),
+      auto ? '찍었어요. 사진첩에 저장했어요.' : undefined);
+    if (ok) { state.frameNo++; store.set('frameNo', state.frameNo); saved = true; }
   } catch (e) {
     console.error(e); toast('사진을 만들지 못했어요. 저장 크기를 긴 변 2048px로 바꿔 다시 해 보세요.');
   } finally {
     if (fullTex) gl.deleteTexture(fullTex);
-    exporting = false; $('#btnSave').disabled = false; requestRender();
+    exporting = false; $('#btnSave').disabled = false; requestRender(); updateEdge();
   }
+  return saved;
 }
 // CRC32와 압축하지 않는 zip 만들기 (.cube 파일을 담는 용도)
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
